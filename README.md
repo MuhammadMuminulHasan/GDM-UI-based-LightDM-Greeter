@@ -14,6 +14,14 @@ Version 1.0 by Muhammad Muminul Hasan.
 ![Login screen](screenshots/login.png)
 
 ![Settings](screenshots/settings.png)
+
+## Screenshots
+
+![Welcome screen](screenshots/welcome.png)
+
+![Login screen](screenshots/login.png)
+
+![Settings](screenshots/settings.png)
 Project page: <https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter>
 
 > Tested on **Debian 13 with XFCE** only. Other distributions or desktops may
