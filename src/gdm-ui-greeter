@@ -65,26 +65,26 @@ DEFAULTS = {
     "gtk_theme": "",
     "icon_theme": "",
     "cursor_theme": "",
-    "font": "",                        # every text in the greeter
+    "font": "Quicksand Medium 10",     # every text in the greeter
     "clock_font": "",                  # clock + date only (family is used)
-    "avatar_size": 130,
+    "avatar_size": 180,
     "avatar_shape": "circle",          # circle | rounded
     "default_avatar": "",
-    "background": "",
-    "blur": False,
+    "background": "/usr/share/gdm-ui-greeter/background/default-forest.jpg",
+    "blur": True,
     "dim": 0.30,
     "user_tint": False,                # colours of the selected user
     "tint_strength": 0.50,
     "entry_width": 230,
     "entry_height": 40,
     "entry_radius": 22,
-    "entry_opacity": 0.80,
+    "entry_opacity": 0.40,
     "lock_screen": True,               # clock screen before the login box
     "lock_animation": "slide",         # slide, slide_down, cover_up, fade... | none
     "anim_user_switch": True,          # avatar + name fade when switching user
     "anim_login_fade": True,           # screen fades out after a good login
     "anim_spinner": True,              # spinning arc after a good password
-    "anim_style": "arc",               # arc | dots | pulse | ... | custom
+    "anim_style": "ring",              # ring (comet) | dots | pulse | ... | custom
     "anim_size": 48,                   # loading animation size (px)
     "anim_custom": "",                 # custom animation file (.py)
     "login_fade_delay": 600,           # ms the animation shows before the fade
@@ -99,7 +99,7 @@ DEFAULTS = {
     "clock_font_size": 110,
     "date_font_size": 22,
     "idle_return_seconds": 30,         # 0 = never go back to the clock
-    "panel_opacity": 0.35,
+    "panel_opacity": 0.40,
     "panel_height": 0,                 # px, 0 = automatic
     "show_hostname": True,
     "show_clock": True,

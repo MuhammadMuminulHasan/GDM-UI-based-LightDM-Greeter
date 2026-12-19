@@ -2,6 +2,10 @@
 
 ## 1.0 - 2026-12-19
 - First release.
+- First-run look: forest-mountains background with blur, comet loading
+  animation, only the vertical clock (Comfortaa, hours in palette colour 1,
+  minutes in colour 2) on the welcome screen, Quicksand Medium everywhere,
+  panel and password box opacity 40, avatar size 180. All can be changed.
 - Welcome screen items can be placed by an anchor point: centre (default),
   four corners or the middle of an edge.
 - `.deb` and `.rpm` packages; LightDM is installed as a dependency.

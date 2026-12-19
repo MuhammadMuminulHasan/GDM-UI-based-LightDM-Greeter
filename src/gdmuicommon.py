@@ -22,7 +22,7 @@ ITEM_DEFAULTS = {
     "vclock": {"hour_format": "%H", "minute_format": "%M",
                "date_format": "%A, %B %d", "show_date": True,
                "show_status": True, "size": 85, "date_size": 14,
-               "status_size": 14, "color2": "#d6efb4",
+               "status_size": 14, "color2": "auto2",
                "line_gap": -10, "dx": 2.5, "dy": 5.0, "sx": 97.5, "sy": 5.0},
     "text": {"text": "Welcome", "size": 28},
     "weather": {"city": "", "units": "c", "size": 34},
@@ -332,8 +332,9 @@ def new_item(kind):
     it.update(ITEM_DEFAULTS[kind])
     if kind == "vclock":              # date: left edge, icons: right edge
         it["danchor"], it["sanchor"] = "left", "right"
-    if kind == "vclock":
-        it["color"] = "#b9f27c"       # hours: light green, as in the design
+    if kind == "vclock":              # hours: palette colour 1, the rest:
+        it["font"] = "Comfortaa"      # palette colour 2, font Comfortaa
+        it["color"] = "auto1"
     return it
 
 
@@ -406,6 +407,13 @@ def dump_items(items):
 
 
 def legacy_items(get):
+    """The welcome screen of a new install (nothing saved yet): only the
+    vertical clock. (Old 'clock screen' settings are no longer carried over;
+    get(key, default) is kept so callers need no change.)"""
+    return [clean_item(new_item("vclock"))]
+
+
+def _old_legacy_items(get):
     """Items equal to the old 'clock screen' settings. get(key, default)."""
     clock = new_item("clock")
     clock.update({
@@ -449,7 +457,8 @@ CLOCK_PRESETS = (
 
 
 def new_panel_item(kind):
-    it = {"type": kind, "align": "left" if kind == "hostname" else "right"}
+    it = {"type": kind, "align": "left" if kind == "hostname" else
+          "center" if kind == "clock" else "right"}     # clock: in the middle
     it.update(PANEL_DEFAULTS.get(kind, {}))
     return it
 

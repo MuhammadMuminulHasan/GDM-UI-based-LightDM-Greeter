@@ -79,6 +79,7 @@ install -Dm644 $S/src/org.gdmuigreeter.uninstall.policy %{buildroot}%{_datadir}/
 for f in $S/fonts/*.ttf $S/fonts/OFL-*.txt; do
     install -Dm644 "$f" %{buildroot}%{_datadir}/fonts/gdm-ui-greeter/$(basename "$f")
 done
+install -Dm644 $S/assets/default-forest.jpg %{buildroot}%{_datadir}/gdm-ui-greeter/background/default-forest.jpg
 
 %files
 %license LICENSE
@@ -97,6 +98,7 @@ done
 %{_datadir}/polkit-1/actions/org.gdmuigreeter.userstore.policy
 %{_datadir}/polkit-1/actions/org.gdmuigreeter.uninstall.policy
 %{_datadir}/fonts/gdm-ui-greeter/
+%{_datadir}/gdm-ui-greeter/background/default-forest.jpg
 
 %post
 if [ "$1" -gt 1 ]; then

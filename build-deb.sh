@@ -38,6 +38,8 @@ install -Dm644 src/org.gdmuigreeter.uninstall.policy \
 for f in fonts/*.ttf fonts/OFL-*.txt; do
     install -Dm644 "$f" "$ROOT/usr/share/fonts/gdm-ui-greeter/$(basename "$f")"
 done
+install -Dm644 assets/default-forest.jpg \
+               "$ROOT/usr/share/gdm-ui-greeter/background/default-forest.jpg"
 install -Dm644 src/gdm-ui-greeter.desktop    "$ROOT/usr/share/xgreeters/gdm-ui-greeter.desktop"
 install -Dm644 src/gdm-ui-greeter-settings.desktop \
                "$ROOT/usr/share/applications/gdm-ui-greeter-settings.desktop"
