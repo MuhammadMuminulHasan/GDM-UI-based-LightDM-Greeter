@@ -6,6 +6,14 @@ panel. GDM's design, without GDM's weight: it is one small GTK3 window (Python),
 not a GNOME Shell session.
 
 Version 1.0 by Muhammad Muminul Hasan.
+
+## Screenshots
+
+![Welcome screen](screenshots/welcome.png)
+
+![Login screen](screenshots/login.png)
+
+![Settings](screenshots/settings.png)
 Project page: <https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter>
 
 > Tested on **Debian 13 with XFCE** only. Other distributions or desktops may
