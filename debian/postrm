@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+case "$1" in
+remove|purge)
+    rm -f /etc/sudoers.d/gdm-ui-greeter
+    rm -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf
+    rm -rf /usr/share/fonts/gdm-ui-greeter
+    if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f >/dev/null 2>&1 || true
+    fi
+    ;;
+esac
+case "$1" in
+purge)
+    rm -f /etc/lightdm/gdm-ui-greeter.conf
+    rm -rf /var/lib/gdm-ui-greeter /usr/share/gdm-ui-greeter
+    # the greeter's cache (login screen user) and each person's first-run mark
+    LH=$(getent passwd lightdm 2>/dev/null | cut -d: -f6 || true)
+    for d in "$LH/.cache/gdm-ui-greeter" /root/.config/gdm-ui-greeter \
+             /home/*/.config/gdm-ui-greeter; do
+        if [ -n "$d" ] && [ -d "$d" ] && [ "$(basename "$d")" = gdm-ui-greeter ]; then
+            rm -rf "$d"
+        fi
+    done
+    ;;
+esac
+exit 0

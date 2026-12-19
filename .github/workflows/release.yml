@@ -1,0 +1,28 @@
+# When you push a tag like v1.0, this builds the .deb and the .rpm and
+# attaches both to a GitHub Release (created automatically).
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Tag must match the version in build-deb.sh
+        run: |
+          V=$(sed -n 's/^VERSION="\(.*\)"/\1/p' build-deb.sh)
+          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} but build-deb.sh says $V"; exit 1; }
+      - name: Build .deb and .rpm
+        run: sh build-deb.sh && sh build-rpm.sh
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            GDM-UI-based-LightDM-Greeter.deb
+            GDM-UI-based-LightDM-Greeter.rpm
+          generate_release_notes: true

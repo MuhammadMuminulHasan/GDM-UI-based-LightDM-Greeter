@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""GDM-UI-based LightDM Greeter root helper: Wi-Fi and sound ON/OFF switches, nothing else.
+
+Run by the greeter as:  sudo -n gu-hw wifi on|off
+                        sudo -n gu-hw sound on|off|status
+sudoers (installed by install.sh) allows exactly these five commands for
+the 'lightdm' user. Wi-Fi is switched through the kernel's rfkill files;
+sound is muted/unmuted through ALSA's amixer (no PulseAudio needed).
+"""
+import glob
+import re
+import subprocess
+import sys
+
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
+CONTROLS = ("Master", "Speaker", "Headphone", "PCM")
+
+
+def wifi(act):
+    done = False
+    for d in glob.glob("/sys/class/rfkill/rfkill*"):
+        try:
+            with open(d + "/type") as f:
+                if f.read().strip() != "wlan":
+                    continue
+            with open(d + "/soft", "w") as f:
+                f.write("0" if act == "on" else "1")
+            done = True
+        except OSError:
+            continue
+    return 0 if done else 1
+
+
+def amixer(*args):
+    try:
+        r = subprocess.run(["amixer"] + list(args), capture_output=True,
+                           text=True, timeout=5, env=ENV)
+        return r.stdout
+    except Exception:
+        return ""
+
+
+def switches():
+    """[(card, control)] with an on/off (mute) switch."""
+    found = []
+    try:
+        with open("/proc/asound/cards") as f:
+            cards = re.findall(r"^\s*(\d+)\s", f.read(), re.M)
+    except OSError:
+        cards = []
+    for card in cards:
+        names = re.findall(r"'([^']+)',\d+", amixer("-c", card, "scontrols"))
+        for ctl in CONTROLS:
+            if ctl in names and re.search(
+                    r"\[(on|off)\]", amixer("-c", card, "sget", ctl)):
+                found.append((card, ctl))
+                break
+    return found
+
+
+def sound(act):
+    sw = switches()
+    if not sw:
+        print("none")
+        return 1
+    if act == "status":
+        states = [re.findall(r"\[(on|off)\]", amixer("-c", c, "sget", k))
+                  for c, k in sw]
+        print("on" if any("on" in s for s in states) else "off")
+        return 0
+    for card, ctl in sw:
+        amixer("-q", "-c", card, "sset", ctl,
+               "unmute" if act == "on" else "mute")
+    return 0
+
+
+def main():
+    a = sys.argv[1:]
+    if len(a) == 2 and a[0] == "wifi" and a[1] in ("on", "off"):
+        return wifi(a[1])
+    if len(a) == 2 and a[0] == "sound" and a[1] in ("on", "off", "status"):
+        return sound(a[1])
+    print("usage: gu-hw wifi on|off | sound on|off|status", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

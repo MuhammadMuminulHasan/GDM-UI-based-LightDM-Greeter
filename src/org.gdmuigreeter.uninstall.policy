@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>GDM-UI-based LightDM Greeter</vendor>
+  <action id="org.gdmuigreeter.uninstall">
+    <description>Uninstall the GDM-UI-based LightDM Greeter</description>
+    <message>Authentication is needed to uninstall the GDM-UI-based LightDM Greeter</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/gdm-ui-greeter-uninstall</annotate>
+  </action>
+</policyconfig>

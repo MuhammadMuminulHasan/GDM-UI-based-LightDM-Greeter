@@ -1,0 +1,88 @@
+#!/bin/sh
+# Run by the package after install (.deb postinst and .rpm %post), as root.
+# Usage: gdm-ui-greeter-setup [upgrade]
+set -e
+UPGRADE="$1"
+
+# per-user choices (each person's background and login picture): the login
+# screen only opens picture files that belong to root. People save theirs
+# through a small root helper (polkit), so this folder is root's.
+install -d -m 0755 -o root -g root /var/lib/gdm-ui-greeter
+install -d -m 0755 -o root -g root /var/lib/gdm-ui-greeter/users
+
+# system-wide copies of chosen files (background, avatar, animation): the
+# login screen opens only root-owned, not group/world-writable files, so make
+# (or repair, after an upgrade) the folders and files
+install -d -m 0755 -o root -g root /usr/share/gdm-ui-greeter
+find /usr/share/gdm-ui-greeter -type l -delete 2>/dev/null || true
+find /usr/share/gdm-ui-greeter -type d -exec chmod 0755 {} + \
+    -exec chown root:root {} + 2>/dev/null || true
+find /usr/share/gdm-ui-greeter -type f -exec chmod 0644 {} + \
+    -exec chown root:root {} + 2>/dev/null || true
+
+# Wi-Fi / sound on-off switches: lets ONLY the login screen's own user run
+# five fixed commands of the helper as root. Nothing else.
+H=/usr/lib/gdm-ui-greeter/gdm-ui-greeter-hw
+TMP=$(mktemp)
+cat > "$TMP" <<SUDOERS
+# GDM-UI-based LightDM Greeter: Wi-Fi and sound on/off switches
+lightdm ALL=(root) NOPASSWD: $H wifi on, $H wifi off, $H sound on, $H sound off, $H sound status
+SUDOERS
+if command -v visudo >/dev/null 2>&1 && visudo -cf "$TMP" >/dev/null 2>&1; then
+    install -d -m 0750 /etc/sudoers.d
+    install -m 0440 -o root -g root "$TMP" /etc/sudoers.d/gdm-ui-greeter
+else
+    echo "(sudoers rule not installed: the Wi-Fi/sound switches will stay hidden)"
+fi
+rm -f "$TMP"
+
+# which dependencies came with this install (for the uninstall); .deb only
+if [ -z "$UPGRADE" ] && command -v dpkg-query >/dev/null 2>&1; then
+    /usr/lib/gdm-ui-greeter/gdm-ui-greeter-deps record || true
+fi
+
+# the Quicksand and Comfortaa fonts that come with the package
+if command -v fc-cache >/dev/null 2>&1; then
+    fc-cache -f /usr/share/fonts/gdm-ui-greeter >/dev/null 2>&1 || true
+fi
+
+echo
+echo "=============================================================="
+echo " GDM-UI-based LightDM Greeter is installed."
+echo
+if [ -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf ]; then
+    echo " It is ACTIVE already; the updated version is used the next"
+    echo " time the login screen starts."
+else
+    echo " It is NOT active by default. Your login screen has not changed."
+    echo " LightDM keeps using its own default greeter until you activate"
+    echo " this one. Activating replaces that default greeter with this one."
+fi
+echo
+echo " After activating, REBOOT: logging out or locking the screen is"
+echo " not enough (LightDM reads its settings only when it starts)."
+echo
+echo "   Activate:  sudo gdm-ui-greeter-activate"
+echo "   Restore:   sudo gdm-ui-greeter-restore   (LightDM's default again)"
+echo "   Test:      gdm-ui-greeter-test --demo    (preview window)"
+echo "              gdm-ui-greeter-test           (real test window, needs"
+echo "                                             xserver-xephyr)"
+echo "   Settings:  gdm-ui-greeter-settings       (see the \"Activate & test\" page)"
+echo "   Uninstall: sudo gdm-ui-greeter-uninstall (or the button in Settings)"
+echo
+echo " The fonts Quicksand and Comfortaa are installed system-wide too."
+echo "=============================================================="
+echo
+
+# First install, run from a desktop terminal with sudo: open the settings
+# window on the "Activate & test" tab (once, for administrators). Best
+# effort only; it also opens by itself at the next login of an admin.
+if [ -z "$UPGRADE" ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] \
+   && [ -n "${DISPLAY:-}" ] \
+   && [ ! -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf ]; then
+    ( runuser -u "$SUDO_USER" -- env DISPLAY="$DISPLAY" \
+          ${XAUTHORITY:+XAUTHORITY="$XAUTHORITY"} \
+          /usr/bin/gdm-ui-greeter-settings --first-run \
+          >/dev/null 2>&1 </dev/null & ) || true
+fi
+exit 0

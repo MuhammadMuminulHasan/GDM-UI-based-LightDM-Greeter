@@ -1,0 +1,3556 @@
+#!/usr/bin/env python3
+"""GDM-UI-based LightDM Greeter - a custom LightDM greeter (GTK3).
+
+Normal use : started by LightDM (greeter-session=gdm-ui-greeter)
+Preview    : gdm-ui-greeter --demo [--config FILE]   (no LightDM needed)
+
+Safety net: if anything fails while the UI is being built or before the
+connection to LightDM is made, this script hands over to lightdm-gtk-greeter.
+"""
+import colorsys
+import configparser
+import glob
+import hashlib
+import importlib.util
+import json
+import math
+import os
+import pwd
+import random
+import re
+import shutil
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+import urllib.request
+import atexit
+import xml.etree.ElementTree as ET
+
+sys.path.insert(0, "/usr/lib/gdm-ui-greeter")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gdmuicommon as common  # noqa: E402
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Pango", "1.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
+try:                    # only used to tell the window manager "do not focus"
+    gi.require_version("GdkX11", "3.0")
+    from gi.repository import GdkX11  # noqa: E402
+except Exception:       # not an X11 build: the live preview still works
+    class GdkX11:
+        X11Window = ()
+import cairo  # noqa: E402
+
+LIVE = "--live" in sys.argv       # preview that follows the config file
+DEMO = "--demo" in sys.argv or LIVE
+CONF = "/etc/lightdm/gdm-ui-greeter.conf"
+if "--config" in sys.argv:
+    CONF = sys.argv[sys.argv.index("--config") + 1]
+if not DEMO:
+    gi.require_version("LightDM", "1")
+    from gi.repository import LightDM  # noqa: E402
+
+DEFAULTS = {
+    "mode": "dark",                    # dark | light  (text white | black)
+    "gtk_theme": "",
+    "icon_theme": "",
+    "cursor_theme": "",
+    "font": "",                        # every text in the greeter
+    "clock_font": "",                  # clock + date only (family is used)
+    "avatar_size": 130,
+    "avatar_shape": "circle",          # circle | rounded
+    "default_avatar": "",
+    "background": "",
+    "blur": False,
+    "dim": 0.30,
+    "user_tint": False,                # colours of the selected user
+    "tint_strength": 0.50,
+    "entry_width": 230,
+    "entry_height": 40,
+    "entry_radius": 22,
+    "entry_opacity": 0.80,
+    "lock_screen": True,               # clock screen before the login box
+    "lock_animation": "slide",         # slide, slide_down, cover_up, fade... | none
+    "anim_user_switch": True,          # avatar + name fade when switching user
+    "anim_login_fade": True,           # screen fades out after a good login
+    "anim_spinner": True,              # spinning arc after a good password
+    "anim_style": "arc",               # arc | dots | pulse | ... | custom
+    "anim_size": 48,                   # loading animation size (px)
+    "anim_custom": "",                 # custom animation file (.py)
+    "login_fade_delay": 600,           # ms the animation shows before the fade
+    "login_fade_time": 900,            # ms the fade to black takes
+    "anim_boot_fade": True,            # the login screen fades in at start
+    "compositor": True,                # picom/xcompmgr: theme-true menus
+    "auto_send": True,                 # send the password at its learned length
+    "demo_locked": False,              # (preview only) show it as a locked screen
+    "cursor_size": 0,                  # login-screen pointer size, 0 = system
+    "lock_time_format": "%H:%M",
+    "lock_date_format": "%A, %d %B",
+    "clock_font_size": 110,
+    "date_font_size": 22,
+    "idle_return_seconds": 30,         # 0 = never go back to the clock
+    "panel_opacity": 0.35,
+    "panel_height": 0,                 # px, 0 = automatic
+    "show_hostname": True,
+    "show_clock": True,
+    "clock_format": "%a %d %b  %H:%M",
+    "show_layout": True,
+    "show_session": True,              # desktop environment picker
+    "hidden_sessions": "",             # comma list of session keys to hide
+    "show_battery": False,
+    "show_wifi_toggle": False,
+    "show_sound_toggle": False,
+    "show_power": True,
+    "show_switch_user": True,          # = show the user list
+    "user_row_height": 50,             # user list: row height (px)
+    "user_row_width": 0,               # user list: row width (px), 0 = auto
+    "show_a11y_menu": True,
+    "show_screen_reader": True,
+    "default_onscreen_keyboard": False,
+    "default_high_contrast": False,
+    "default_large_text": False,
+    "default_large_cursor": False,
+    "text_scale": 1.4,
+    "large_cursor_size": 48,
+    "weather_enabled": False,          # shown on the clock screen only
+    "weather_city": "",
+    "weather_units": "c",              # c | f
+    "weather_position": "right",       # left | center | right
+    # (the four lock_* / clock_* / weather_* lines above are only read to
+    # carry old settings over; the welcome screen is now "welcome_items")
+    "welcome_items": "",               # JSON list, see gdmuicommon.py
+    "panel_items": "",                 # JSON list of top-panel items
+    "bright_font": "", "bright_color": "", "bright_size": 100,
+    "dim_font": "", "dim_color": "", "dim_size": 100,
+    "user_row_radius": 60,             # px; large = pill shape
+}
+
+STORE = "/var/lib/gdm-ui-greeter/users"       # per-user choices (own files)
+HW = "/usr/lib/gdm-ui-greeter/gdm-ui-greeter-hw"    # tiny root helper (Wi-Fi/sound)
+IMG_EXT = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
+
+DEFAULTS.update(common.PAL_DEFAULTS)
+
+
+class Cfg:
+    def __init__(self, path):
+        self.cp = configparser.ConfigParser(interpolation=None)
+        try:
+            self.cp.read(path)
+        except Exception as e:  # bad config must never stop the login screen
+            print("config error:", e, file=sys.stderr)
+
+    def get(self, key):
+        d = DEFAULTS[key]
+        try:
+            raw = self.cp.get("greeter", key, fallback=None)
+            if raw is None:
+                return d
+            if isinstance(d, bool):
+                return raw.strip().lower() in ("1", "true", "yes", "on")
+            if isinstance(d, int):
+                return int(float(raw))
+            if isinstance(d, float):
+                return float(raw)
+            return raw.strip()
+        except Exception:
+            return d
+
+
+# ---------------- colour helpers ----------------
+def mix(a, b, k):
+    k = max(0.0, min(1.0, k))
+    return tuple(a[i] * (1 - k) + b[i] * k for i in range(3))
+
+
+def _lin(c):
+    c /= 255.0
+    return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def lum(rgb):
+    return 0.2126 * _lin(rgb[0]) + 0.7152 * _lin(rgb[1]) + 0.0722 * _lin(rgb[2])
+
+
+def contrast(a, b):
+    la, lb = lum(a), lum(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def dominant_colour(path):
+    """Major colour of an image (most vivid hue group), or None."""
+    try:
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_size(path, 48, 48)
+    except Exception:
+        return None
+    px, n, rs = pb.get_pixels(), pb.get_n_channels(), pb.get_rowstride()
+    buckets, tot = {}, [0, 0, 0, 0]
+    for y in range(pb.get_height()):
+        for x in range(pb.get_width()):
+            i = y * rs + x * n
+            r, g, b = px[i], px[i + 1], px[i + 2]
+            tot[0] += r
+            tot[1] += g
+            tot[2] += b
+            tot[3] += 1
+            h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+            w = s * v
+            if w < 0.08:
+                continue
+            e = buckets.setdefault(int(h * 12) % 12, [0.0, 0.0, 0.0, 0.0])
+            e[0] += r * w
+            e[1] += g * w
+            e[2] += b * w
+            e[3] += w
+    if buckets:
+        e = max(buckets.values(), key=lambda t: t[3])
+        return (e[0] / e[3], e[1] / e[3], e[2] / e[3])
+    if tot[3]:
+        return (tot[0] / tot[3], tot[1] / tot[3], tot[2] / tot[3])
+    return None
+
+
+CSS = """
+.gu-panel { background-color: rgba(%(S)s,%(op).2f); %(phcss)s }
+.gu-panel label { color: %(FG)s; text-shadow: none; }
+.gu-panel button { color: %(FG)s; background: none; border: none;
+                   box-shadow: none; text-shadow: none; padding: 4px 8px; }
+.gu-panel button:hover { background-color: rgba(%(FGC)s,0.18); }
+.gu-name { color: %(FG)s; font-size: 18pt; font-weight: bold;
+           text-shadow: 0 1px 4px rgba(%(SH)s,0.6); }
+.gu-entry { min-width: %(ew)dpx; min-height: %(eh)dpx;
+            padding: 0 %(pr)dpx 0 18px;
+            border-radius: %(er)dpx; background-image: none;
+            background-color: rgba(%(S)s,%(eo).2f); color: %(FG)s;
+            caret-color: %(FG)s; border: 1px solid rgba(%(FGC)s,0.18);
+            box-shadow: none; text-shadow: none; }
+.gu-entry:focus { border-color: rgba(%(FOC)s,0.65); box-shadow: none; }
+.gu-entry placeholder { color: rgba(%(FGC)s,0.65); }
+.gu-entry image { color: %(FG)s; }
+.gu-go { min-width: %(gs)dpx; min-height: %(gs)dpx; padding: 0;
+         border-radius: 999px; background-image: none;
+         background-color: transparent; color: %(FG)s;
+         border: none; border-image: none; outline: none;
+         box-shadow: none; text-shadow: none; }
+.gu-go:hover, .gu-go:focus { background-color: rgba(%(FGC)s,0.16);
+                             border: none; box-shadow: none; }
+.gu-go:active { background-color: rgba(%(FGC)s,0.26); }
+.gu-eye { min-width: 28px; min-height: 28px; padding: 0; border: none;
+          background: none; box-shadow: none; color: %(FG)s; opacity: 0.7; }
+.gu-eye:hover { opacity: 1.0; background: none; }
+.gu-msg { color: %(FG)s; text-shadow: 0 1px 3px rgba(%(SH)s,0.6); }
+.gu-error { color: %(ERR)s; font-weight: bold; }
+.gu-user-row { color: %(FG)s; background-image: none;
+               background-color: rgba(%(S)s,0.35); border: none;
+               box-shadow: none; text-shadow: none; border-radius: %(urr)dpx;
+               min-height: %(urh)dpx; min-width: %(urw)dpx;
+               padding: 0 20px 0 8px; opacity: 0.6; }
+.gu-user-row label { color: %(FG)s; font-size: 12pt; }
+.gu-user-row:hover, .gu-user-row.gu-active {
+               background-color: rgba(%(S)s,0.55); opacity: 1.0; }
+.gu-other { color: %(FG)s; background: none; background-image: none;
+            border: none; box-shadow: none; text-shadow: none;
+            padding: 2px 14px; opacity: 0.5; }
+.gu-other label { color: %(FG)s; font-size: 10pt; }
+.gu-other:hover, .gu-other.gu-active { background: none; opacity: 1.0; }
+.gu-clock { color: %(FG)s; font-size: %(cs)dpx; font-weight: bold; %(cf)s
+            text-shadow: 0 2px 10px rgba(%(SH)s,0.45); }
+.gu-vclock { color: %(FG)s; font-weight: 600; %(cf)s
+            text-shadow: 0 2px 10px rgba(%(SH)s,0.45); }
+.gu-status { color: %(FG)s; -gtk-icon-shadow: 0 1px 4px rgba(%(SH)s,0.45); }
+.gu-date { color: %(FG)s; font-size: %(ds)dpx; %(cf)s
+           text-shadow: 0 1px 6px rgba(%(SH)s,0.45); }
+.gu-panel label.gu-pclock { %(cf)s }
+.gu-wtemp { color: %(FG)s; font-size: 34px; font-weight: bold;
+            text-shadow: 0 1px 6px rgba(%(SH)s,0.45); }
+.gu-wtext { color: %(FG)s; font-size: 15px;
+            text-shadow: 0 1px 4px rgba(%(SH)s,0.45); }
+.gu-wicon { color: %(FG)s; }
+.gu-wkd { color: %(FG)s; font-size: 64px; font-weight: bold;
+          text-shadow: 0 2px 10px rgba(%(SH)s,0.45); }
+.gu-wkd2 { color: %(FG)s; font-size: 20px;
+           text-shadow: 0 1px 6px rgba(%(SH)s,0.45); }
+.gu-txt { color: %(FG)s; font-size: 28px;
+          text-shadow: 0 1px 6px rgba(%(SH)s,0.45); }
+.gu-news { color: %(FG)s; font-size: 26px;
+           text-shadow: 0 1px 6px rgba(%(SH)s,0.45); }
+.gu-news2 { color: %(FG)s; font-size: 15px; opacity: 0.7;
+            text-shadow: 0 1px 4px rgba(%(SH)s,0.45); }
+"""
+
+HC_CSS = """
+.gu-panel { background-color: #000000; border-bottom: 2px solid #ffff00; }
+.gu-panel label, .gu-name, .gu-msg, .gu-clock, .gu-date,
+.gu-wtemp, .gu-wtext, .gu-wkd, .gu-wkd2, .gu-txt, .gu-news, .gu-news2,
+.gu-user-row label { color: #ffffff; text-shadow: none; }
+.gu-wicon { color: #ffffff; }
+.gu-error { color: #ffff00; text-shadow: none; }
+.gu-entry { background-color: #000000; color: #ffffff;
+            border: 2px solid #ffff00; }
+.gu-entry placeholder { color: #dddddd; }
+.gu-go, .gu-user-row { background-color: #000000; color: #ffffff;
+                       border: 2px solid #ffff00; opacity: 1.0; }
+.gu-other, .gu-other label { color: #ffffff; opacity: 1.0; }
+"""
+
+
+def group_css(c):
+    """Font / colour / size of the 'bright' and 'dim' text groups."""
+    def grp(g):
+        fam = css_family(c.get(g + "_font"))
+        col = c.get(g + "_color")
+        col = " color: %s;" % col if common.valid_color(col) else ""
+        return fam + col, max(50, min(200, c.get(g + "_size"))) / 100.0
+    (b, bs), (d, ds) = grp("bright"), grp("dim")
+    out = ""
+    if b or bs != 1.0:
+        pct = "font-size: %d%%;" % round(bs * 100) if bs != 1.0 else ""
+        out += ".gu-name { %s font-size: %.1fpt; }\n" % (b, 18 * bs)
+        out += ".gu-panel label { %s %s }\n" % (b, pct)
+        out += (".gu-user-row.gu-active label, .gu-user-row:hover label "
+                "{ %s font-size: %.1fpt; }\n" % (b, 12 * bs))
+    if d or ds != 1.0:
+        pct = "font-size: %d%%;" % round(ds * 100) if ds != 1.0 else ""
+        out += ".gu-user-row label { %s font-size: %.1fpt; }\n" % (d, 12 * ds)
+        out += ".gu-other label { %s font-size: %.1fpt; }\n" % (d, 10 * ds)
+        out += ".gu-msg { %s %s }\n" % (css_family(c.get("dim_font")), pct)
+    return out
+
+
+def items_css(items):
+    """One set of rules per welcome-screen item (own font, colour, size)."""
+    out = []
+    for i, it in enumerate(items):
+        fam = css_family(it.get("font"))
+        col = it.get("color")
+        cd = "color: %s;" % col if common.valid_color(col) else ""
+
+        def rule(suffix, size, i=i, fam=fam, cd=cd):
+            out.append(".gu-wi%d-%s { %s %s font-size: %dpx; }"
+                       % (i, suffix, fam, cd, size))
+        kind = it["type"]
+        if kind == "vclock":
+            c2 = it.get("color2")
+            cd2 = "color: %s;" % c2 if common.valid_color(c2) else ""
+            sz = it["size"]
+            out.append(".gu-wi%d-a { %s %s font-size: %dpx; }" % (i, fam, cd, sz))
+            out.append(".gu-wi%d-m { %s %s font-size: %dpx; }" % (i, fam, cd2, sz))
+            out.append(".gu-wi%d-b { %s %s font-size: %dpx; }"
+                       % (i, fam, cd2, it["date_size"]))
+            out.append(".gu-wi%d-s { %s }" % (i, cd2))
+        elif kind in ("clock", "weekday"):
+            rule("a", it["size"])
+            rule("b", it["date_size"])
+        elif kind == "text":
+            rule("a", it["size"])
+        elif kind == "weather":
+            rule("a", it["size"])
+            rule("b", max(10, int(it["size"] * 0.45)))
+            out.append(".gu-wi%d-i { %s }" % (i, cd))
+        elif kind == "news":
+            rule("a", it["size"])
+            rule("b", max(10, int(it["size"] * 0.6)))
+    return "\n".join(out) + "\n"
+
+
+def item_colour_css(items, pal):
+    """Colour rules of the welcome items that have their own colour: a fixed
+    '#rrggbb', or \"auto1\"..\"auto3\" (palette colours that follow the
+    background). Written after the palette's general rules so they win."""
+    out = []
+
+    def col(v):
+        if v in common.AUTO:
+            return pal[common.AUTO.index(v)]
+        return v if common.valid_color(v) else None
+    for i, it in enumerate(items):
+        c1, c2, kind = col(it.get("color")), col(it.get("color2")), it["type"]
+        p = ".gu-wi%d-" % i
+        if kind == "vclock":
+            if c1:
+                out.append("%sa { color: %s; }" % (p, c1))
+            if c2:
+                out.append("%sm, %sb, %ss { color: %s; }" % (p, p, p, c2))
+        elif c1:
+            subs = {"clock": "ab", "weekday": "ab", "text": "a",
+                    "weather": "abi", "news": "ab"}[kind]
+            out.append(", ".join(p + s for s in subs)
+                       + " { color: %s; }" % c1)
+    return "\n".join(out) + "\n"
+
+
+def rgb_list(hexcol):
+    return ",".join(str(int(hexcol[i:i + 2], 16)) for i in (1, 3, 5))
+
+
+def palette_css(c, items, pitems, p, light_text):
+    """The palette applied: primary text = colour 1, dim text made from it,
+    focus ring = colour 2. Parts the person coloured by hand are skipped or
+    re-stated after the general rules."""
+    out = []
+    pal = [p["c1"], p["c2"], p["c3"]]
+    if c.get("pal_enabled"):
+        c1, dm, c2 = p["c1"], p["dim"], p["c2"]
+        r1 = rgb_list(c1)
+        bright_own = common.valid_color(c.get("bright_color"))
+        dim_own = common.valid_color(c.get("dim_color"))
+        if c.get("pal_panel") and not bright_own:
+            out.append(".gu-panel label, .gu-panel button { color: %s; }" % c1)
+            out.append(".gu-panel button:hover "
+                       "{ background-color: rgba(%s,0.18); }" % r1)
+        if c.get("pal_primary") and not bright_own:
+            out.append(".gu-name, .gu-user-row.gu-active label, "
+                       ".gu-user-row:hover label { color: %s; }" % c1)
+        if c.get("pal_dim") and not dim_own:
+            out.append(".gu-user-row label, .gu-other label, .gu-msg "
+                       "{ color: %s; }" % dm)
+            out.append(".gu-user-row.gu-active label, "
+                       ".gu-user-row:hover label "
+                       "{ color: %s; }" % (c1 if c.get("pal_primary")
+                                           and not bright_own else dm))
+            out.append(".gu-error { color: %s; }"
+                       % ("#ff8a80" if light_text else "#b00020"))
+        if c.get("pal_entry"):
+            out.append(".gu-entry { color: %s; caret-color: %s; "
+                       "border-color: rgba(%s,0.18); }" % (c1, c1, r1))
+            out.append(".gu-entry:focus { border-color: rgba(%s,0.8); }"
+                       % rgb_list(c2))
+            out.append(".gu-entry placeholder { color: rgba(%s,0.65); }" % r1)
+            out.append(".gu-entry image, .gu-go, .gu-eye { color: %s; }" % c1)
+            out.append(".gu-go:hover, .gu-go:focus "
+                       "{ background-color: rgba(%s,0.16); }" % r1)
+            out.append(".gu-go:active { background-color: rgba(%s,0.26); }"
+                       % r1)
+        if c.get("pal_items"):
+            out.append(".gu-clock, .gu-vclock, .gu-status, .gu-date, "
+                       ".gu-wtemp, .gu-wtext, .gu-wicon, .gu-wkd, .gu-wkd2, "
+                       ".gu-txt, .gu-news, .gu-news2 { color: %s; }" % c1)
+        for i, it in enumerate(pitems):     # panel items coloured by hand
+            col = it.get("color")
+            if it["type"] in ("clock", "text") and common.valid_color(col):
+                out.append(".gu-panel label.gu-pi%d { color: %s; }" % (i, col))
+        out.append(item_colour_css(items, pal))
+    else:
+        out.append(item_colour_css(items, pal))
+    return "\n".join(out) + "\n"
+
+
+def panel_css(pitems):
+    """Own font / colour of a panel clock or text box."""
+    out = []
+    for i, it in enumerate(pitems):
+        if it["type"] in ("clock", "text"):
+            fam = css_family(it.get("font"))
+            col = it.get("color")
+            cd = "color: %s;" % col if common.valid_color(col) else ""
+            if fam or cd:
+                out.append(".gu-panel label.gu-pi%d { %s %s }" % (i, fam, cd))
+    return "\n".join(out) + "\n"
+
+
+def make_css(c, tint, items=(), pitems=()):
+    """Returns (css text, is_dark, accent colour or None)."""
+    dark = c.get("mode") != "light"
+    surf = (0.0, 0.0, 0.0) if dark else (255.0, 255.0, 255.0)
+    accent = tint if (tint and c.get("user_tint")) else None
+    if accent:
+        surf = mix(surf, accent, c.get("tint_strength"))
+    fg = (255, 255, 255) if dark else (17, 17, 17)
+    if contrast(fg, surf) < 4.5:  # visibility guard: flip text colour
+        alt = (17, 17, 17) if sum(fg) > 400 else (255, 255, 255)
+        if contrast(alt, surf) > contrast(fg, surf):
+            fg = alt
+    light_fg = sum(fg) > 400
+
+    gs = max(24, c.get("entry_height") - 8)
+
+    def rgb(t):
+        return "%d,%d,%d" % tuple(int(round(x)) for x in t)
+    d = {"S": rgb(surf), "FG": "#%02x%02x%02x" % tuple(fg), "FGC": rgb(fg),
+         "SH": "0,0,0" if light_fg else "255,255,255",
+         "FOC": rgb(accent or fg),
+         "ERR": "#ff8a80" if light_fg else "#b00020",
+         "op": c.get("panel_opacity"),
+         "phcss": ("min-height: %dpx;" % max(0, min(120, c.get("panel_height")))
+                   if c.get("panel_height") > 0 else ""), "ew": c.get("entry_width"),
+         "eh": c.get("entry_height"), "er": c.get("entry_radius"),
+         "eo": c.get("entry_opacity"), "gs": gs, "pr": gs + 28 + 14, "cs": c.get("clock_font_size"),
+         "ds": c.get("date_font_size"),
+         "cf": css_family(c.get("clock_font")),
+         "urh": max(32, min(140, c.get("user_row_height"))),
+         "urw": max(0, min(800, c.get("user_row_width"))),
+         "urr": max(0, min(200, c.get("user_row_radius")))}
+    return (CSS % d + group_css(c) + items_css(items) + panel_css(pitems),
+            dark, accent)
+
+
+def css_family(font):
+    """'Ubuntu Bold 12' -> 'font-family: "Ubuntu";' (safe for CSS)."""
+    if not font:
+        return ""
+    try:
+        fam = Pango.FontDescription.from_string(font).get_family() or ""
+    except Exception:
+        return ""
+    fam = re.sub(r"[^\w .\-]", "", fam.split(",")[0]).strip()
+    return 'font-family: "%s";' % fam if fam else ""
+
+
+def safe_time(fmt, fallback):
+    try:
+        return time.strftime(fmt)
+    except Exception:
+        return time.strftime(fallback)
+
+
+def load_square(path, size):
+    try:
+        pb = GdkPixbuf.Pixbuf.new_from_file(path)
+        w, h = pb.get_width(), pb.get_height()
+        m = min(w, h)
+        pb = pb.new_subpixbuf((w - m) // 2, (h - m) // 2, m, m)
+        return pb.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)
+    except Exception as e:
+        print("image error:", e, file=sys.stderr)
+        return None
+
+
+def usable_account(name):
+    """The passwd entry of a real login account (not root, has a login
+    shell), else None. Works for accounts from LDAP/NIS too."""
+    if not name or "/" in name:
+        return None
+    try:
+        pw = pwd.getpwnam(name)
+    except KeyError:
+        return None
+    if pw.pw_uid == 0 or pw.pw_shell.endswith(("nologin", "false")):
+        return None
+    return pw
+
+
+_told = set()
+
+
+def trusted_file(p):
+    """True only for a root-owned file that nobody else may change, in
+    folders that root controls too. The greeter opens no other picture (no
+    home folders, nothing a user could swap). The reason for a refusal goes
+    to the greeter log, once per file."""
+    why = common.trust_problem(p)
+    if why and p not in _told:
+        _told.add(p)
+        print("file not used: %s" % why, file=sys.stderr)
+    return why is None
+
+
+def user_dir(name):
+    """The user's folder in STORE. It must belong to root: only root-owned
+    files are trusted (the settings program saves them through a small root
+    helper)."""
+    if not name or "/" in name or name.startswith("."):
+        return None
+    try:
+        pwd.getpwnam(name)
+        d = os.path.join(STORE, name)
+        st = os.lstat(d)
+        if (not stat.S_ISDIR(st.st_mode) or st.st_uid != 0
+                or st.st_mode & 0o022):
+            return None
+        return d
+    except (KeyError, OSError):
+        return None
+
+
+def _own_images(d, prefix):
+    out = []
+    try:
+        for f in sorted(os.listdir(d)):
+            p = os.path.join(d, f)
+            if (f.startswith(prefix) and f.lower().endswith(IMG_EXT)
+                    and not os.path.islink(p) and trusted_file(p)):
+                out.append(p)
+    except OSError:
+        pass
+    return out
+
+
+def load_user_bg(name):
+    """(paths, fit, interval) of the user's own background choice, or None."""
+    d = user_dir(name)
+    if not d:
+        return None
+    cp = configparser.ConfigParser(interpolation=None)
+    try:
+        cp.read(os.path.join(d, "background.conf"))
+        mode = cp.get("background", "mode", fallback="default").strip()
+        fit = cp.get("background", "fit", fallback="fill").strip()
+        interval = int(float(cp.get("background", "interval", fallback="30")))
+    except Exception:
+        return None
+    if mode == "still":
+        files = _own_images(d, "still.")
+        return (files[:1], fit, 0) if files else None
+    if mode == "slideshow":
+        files = _own_images(d, "slide-")
+        return (files, fit, interval) if files else None
+    return None
+
+
+def _readable_img(p):
+    return bool(p) and trusted_file(p) and os.access(p, os.R_OK)
+
+
+def find_avatar(name, given):
+    """The login picture. Tries what LightDM reports first, then the system
+    account picture, then a copy made by the settings tool. Only
+    root-owned files are used (never ~/.face or other home folders)."""
+    if _readable_img(given):
+        return given
+    cands = ["/var/lib/AccountsService/icons/%s" % name]
+    try:
+        cp = configparser.ConfigParser(interpolation=None)
+        cp.read("/var/lib/AccountsService/users/%s" % name)
+        icon = cp.get("User", "Icon", fallback="").strip()
+        if icon.startswith("file://"):
+            icon = icon[7:]
+        cands.append(icon)
+    except Exception:
+        pass
+    d = user_dir(name)
+    if d:
+        cands += _own_images(d, "avatar.")
+    for p in cands:
+        if _readable_img(p):
+            return p
+    return given
+
+
+def _box_pass(vals, r):
+    """One box blur of a list of numbers; the edges repeat."""
+    n = len(vals)
+    pre = [0]
+    s = 0
+    for v in vals:
+        s += v
+        pre.append(s)
+    out = []
+    for i in range(n):
+        a, b = max(0, i - r), min(n, i + r + 1)
+        out.append((pre[b] - pre[a]) // (b - a))
+    return out
+
+
+def smooth_blur(pb):
+    """A soft, even blur: work on a small copy (a tenth of the size), blur it
+    three times (close to a Gaussian blur), then enlarge it step by step so
+    that no blocks or patterns show."""
+    interp = GdkPixbuf.InterpType.BILINEAR
+    w, h = pb.get_width(), pb.get_height()
+    sw, sh = max(4, w // 10), max(4, h // 10)
+    small = pb.scale_simple(sw, sh, GdkPixbuf.InterpType.HYPER)
+    nch, rs = small.get_n_channels(), small.get_rowstride()
+    data = bytearray(small.get_pixels())
+    for _ in range(3):
+        for c in range(min(3, nch)):
+            for y in range(sh):                      # along the rows
+                sl = slice(y * rs + c, y * rs + sw * nch, nch)
+                data[sl] = bytes(_box_pass(list(data[sl]), 3))
+            for x in range(sw):                      # down the columns
+                sl = slice(c + x * nch, c + x * nch + sh * rs, rs)
+                data[sl] = bytes(_box_pass(list(data[sl]), 3))
+    cur = GdkPixbuf.Pixbuf.new_from_bytes(
+        GLib.Bytes.new(bytes(data)), small.get_colorspace(),
+        small.get_has_alpha(), 8, sw, sh, rs)
+    while cur.get_width() * 2 < w and cur.get_height() * 2 < h:
+        cur = cur.scale_simple(cur.get_width() * 2, cur.get_height() * 2,
+                               interp)
+    return cur.scale_simple(w, h, interp)
+
+
+class Background(Gtk.DrawingArea):
+    """Wallpaper: a still image or a slideshow (cross-fade) with a fit mode:
+    fill (crop to cover) | stretch | scale (fit inside) | center.
+    The soft blur (if switched on) is shown on the password screen only."""
+
+    def __init__(self, blur, dim):
+        super().__init__()
+        self.blur_enabled, self.dim, self.contrast = bool(blur), dim, False
+        self.dim_boost = 0.0   # extra darkening chosen by the colour palette
+        self.overlay, self.fill = (0, 0, 0), (31, 33, 46)
+        self.fit = "fill"
+        self.paths, self.idx = [], -1
+        self.cur_pb = None   # original picture
+        self.cur = {}        # False / True (blurred) -> ((w, h), surface, x, y)
+        self.prev = None     # {False: ..., True: ...} while cross-fading
+        self.fade = 1.0
+        self.blur_amt = 0.0  # how much of the blurred picture is shown
+        self.blur_to = 0.0
+        self.sample, self.on_sample = [], None   # pixels for the auto colours
+        self._timer = 0
+        self._fade_timer = 0
+        self._blur_timer = 0
+        self.connect("draw", self.on_draw)
+        self.connect("destroy", lambda *a: self._stop())
+
+    def _stop(self):
+        for attr in ("_timer", "_fade_timer", "_blur_timer"):
+            if getattr(self, attr):
+                GLib.source_remove(getattr(self, attr))
+                setattr(self, attr, 0)
+
+    def set_blur(self, on, animate=True):
+        """Blurred (password screen) or sharp (welcome screen)."""
+        if not self.blur_enabled:
+            return
+        self.blur_to = 1.0 if on else 0.0
+        if not animate:
+            self.blur_amt = self.blur_to
+            self.queue_draw()
+            return
+        if not self._blur_timer:
+            self._blur_timer = GLib.timeout_add(33, self._blur_step)
+
+    def _blur_step(self):
+        d = self.blur_to - self.blur_amt
+        if abs(d) <= 0.12:
+            self.blur_amt = self.blur_to
+            self._blur_timer = 0
+            self.queue_draw()
+            return False
+        self.blur_amt += 0.12 if d > 0 else -0.12
+        self.queue_draw()
+        return True
+
+    def set_images(self, paths, fit="fill", interval=0):
+        keep = (self._timer, self._fade_timer)
+        for t in keep:
+            if t:
+                GLib.source_remove(t)
+        self._timer = self._fade_timer = 0
+        self.fit = fit if fit in ("fill", "stretch", "scale", "center") \
+            else "fill"
+        self.paths = list(paths)
+        if len(self.paths) > 1:         # a slideshow is always shuffled, so
+            random.shuffle(self.paths)  # it starts with a different picture
+        self.idx = -1
+        self.prev, self.cur, self.fade = None, {}, 1.0
+        self.cur_pb = self._load_next()
+        self._sample_now(self.cur_pb)
+        if len(self.paths) > 1 and interval > 0:
+            self._timer = GLib.timeout_add_seconds(max(3, interval),
+                                                   self._advance)
+        self.queue_draw()
+
+    def _sample_now(self, pb):
+        """A small sample of the picture's pixels (for the text colours)."""
+        self.sample = []
+        if pb is not None:
+            try:
+                small = pb.scale_simple(32, 32, GdkPixbuf.InterpType.BILINEAR)
+                px, n, rs = (small.get_pixels(), small.get_n_channels(),
+                             small.get_rowstride())
+                self.sample = [(px[y * rs + x * n], px[y * rs + x * n + 1],
+                                px[y * rs + x * n + 2])
+                               for y in range(32) for x in range(32)]
+            except Exception:
+                traceback.print_exc()
+        if self.on_sample:
+            self.on_sample()
+
+    def _load_next(self):
+        n = len(self.paths)
+        for _ in range(n):
+            self.idx = (self.idx + 1) % n
+            try:
+                return GdkPixbuf.Pixbuf.new_from_file(self.paths[self.idx])
+            except Exception as e:
+                print("background error:", e, file=sys.stderr)
+        return None
+
+    def _advance(self):
+        pb = self._load_next()
+        if pb is None:
+            return True
+        w, h = self.get_allocated_width(), self.get_allocated_height()
+        self.prev = {False: self._prepared(w, h, False)} \
+            if self.cur_pb else None
+        if self.prev and self.blur_enabled and self.blur_amt > 0:
+            self.prev[True] = self._prepared(w, h, True)
+        self.cur_pb, self.cur = pb, {}
+        self._sample_now(pb)
+        self.fade = 0.0
+        if self._fade_timer:
+            GLib.source_remove(self._fade_timer)
+        self._fade_timer = GLib.timeout_add(40, self._fade_step)
+        return True
+
+    def _fade_step(self):
+        self.fade = min(1.0, self.fade + 0.04)   # ~1 second
+        if self.fade >= 1.0:
+            self.prev = None
+            self._fade_timer = 0
+            self.queue_draw()
+            return False
+        self.queue_draw()
+        return True
+
+    def set_style(self, dark, accent, strength):
+        overlay = (0.0, 0.0, 0.0) if dark else (255.0, 255.0, 255.0)
+        fill = (31.0, 33.0, 46.0) if dark else (238.0, 240.0, 245.0)
+        if accent:
+            overlay = mix(overlay, accent, strength)
+            fill = mix(fill, accent, min(1.0, strength + 0.2))
+        self.overlay, self.fill = overlay, fill
+        self.queue_draw()
+
+    def _prepare(self, pb, w, h, blurred):
+        interp = GdkPixbuf.InterpType.BILINEAR
+        sw, sh = pb.get_width(), pb.get_height()
+        x = y = 0
+        if self.fit == "stretch":
+            out = pb.scale_simple(w, h, interp)
+        elif self.fit == "center":
+            if sw > w or sh > h:
+                cx, cy = max(0, (sw - w) // 2), max(0, (sh - h) // 2)
+                out = pb.new_subpixbuf(cx, cy, min(w, sw), min(h, sh))
+            else:
+                out = pb
+            x = (w - out.get_width()) // 2
+            y = (h - out.get_height()) // 2
+        elif self.fit == "scale":
+            k = min(w / sw, h / sh)
+            nw, nh = max(1, int(sw * k)), max(1, int(sh * k))
+            out = pb.scale_simple(nw, nh, interp)
+            x, y = (w - nw) // 2, (h - nh) // 2
+        else:  # fill
+            k = max(w / sw, h / sh)
+            nw, nh = int(sw * k) + 1, int(sh * k) + 1
+            big = pb.scale_simple(nw, nh, interp)
+            cx, cy = max(0, (nw - w) // 2), max(0, (nh - h) // 2)
+            out = big.new_subpixbuf(cx, cy, min(w, nw - cx), min(h, nh - cy))
+        if blurred:
+            out = smooth_blur(out)
+        return Gdk.cairo_surface_create_from_pixbuf(out, 1, None), x, y
+
+    def _prepared(self, w, h, blurred=False):
+        c = self.cur.get(blurred)
+        if c and c[0] == (w, h):
+            return c[1:]
+        res = self._prepare(self.cur_pb, w, h, blurred)
+        self.cur[blurred] = ((w, h),) + res
+        return res
+
+    def _warm(self, w, h):
+        """Make the blurred picture ready while nobody is waiting for it."""
+        if self.cur_pb is not None and self.blur_enabled:
+            self._prepared(w, h, True)
+        return False
+
+    def _paint(self, cr, layer, w, h, blurred, alpha):
+        surf, x, y = layer
+        cr.set_source_surface(surf, x, y)
+        cr.paint_with_alpha(alpha)
+
+    def on_draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        if self.contrast:
+            cr.set_source_rgb(0, 0, 0)
+            cr.paint()
+            return False
+        cr.set_source_rgb(*[v / 255.0 for v in self.fill])
+        cr.paint()
+        if self.cur_pb is not None:
+            for blurred, alpha in ((False, 1.0), (True, self.blur_amt)):
+                if blurred and (not self.blur_enabled or alpha <= 0):
+                    continue
+                layer = self._prepared(w, h, blurred)
+                prev = self.prev.get(blurred) if self.prev else None
+                if self.fade < 1.0 and prev:
+                    self._paint(cr, prev, w, h, blurred, alpha)
+                    self._paint(cr, layer, w, h, blurred, alpha * self.fade)
+                else:
+                    self._paint(cr, layer, w, h, blurred, alpha)
+            if (self.blur_enabled and True not in self.cur
+                    and not getattr(self, "_warming", False)):
+                self._warming = True
+                GLib.idle_add(lambda: (self._warm(w, h), False)[1])
+        shade = max(self.dim, self.dim_boost)
+        if shade > 0:
+            o = [v / 255.0 for v in self.overlay]
+            cr.set_source_rgba(o[0], o[1], o[2], shade)
+            cr.paint()
+        return False
+
+
+class Avatar(Gtk.DrawingArea):
+    """Circle (or rounded-square) picture, no border. Without a picture it shows
+    the configured default image or a plain person silhouette."""
+
+    def __init__(self, size, shape="circle", default_path=""):
+        super().__init__()
+        self.size, self.shape = size, shape
+        self.pb = None
+        self.default_pb = None
+        if default_path and trusted_file(default_path):
+            self.default_pb = load_square(default_path, size)
+        self.set_size_request(size, size)
+        self.set_halign(Gtk.Align.CENTER)
+        self.connect("draw", self.on_draw)
+
+    def set_user(self, display, image):
+        pb = None
+        if image and trusted_file(image):
+            pb = load_square(image, self.size)
+        self.pb = pb or self.default_pb
+        self.queue_draw()
+
+    def _path(self, cr):
+        s = self.size
+        if self.shape == "rounded":
+            r = s * 0.2
+            cr.new_sub_path()
+            cr.arc(s - r, r, r, -math.pi / 2, 0)
+            cr.arc(s - r, s - r, r, 0, math.pi / 2)
+            cr.arc(r, s - r, r, math.pi / 2, math.pi)
+            cr.arc(r, r, r, math.pi, 1.5 * math.pi)
+            cr.close_path()
+        else:
+            cr.arc(s / 2, s / 2, s / 2, 0, 2 * math.pi)
+
+    def on_draw(self, widget, cr):
+        s = self.size
+        self._path(cr)
+        cr.clip()
+        if self.pb:
+            Gdk.cairo_set_source_pixbuf(cr, self.pb, 0, 0)
+            cr.paint()
+        else:  # anonymous person silhouette
+            cr.set_source_rgb(0.40, 0.43, 0.50)
+            cr.paint()
+            cr.set_source_rgba(1, 1, 1, 0.80)
+            cr.arc(s / 2, s * 0.38, s * 0.17, 0, 2 * math.pi)
+            cr.fill()
+            cr.arc(s / 2, s * 1.0, s * 0.34, 0, 2 * math.pi)
+            cr.fill()
+        return False
+
+
+# ---------------- battery / Wi-Fi / sound ----------------
+def read_battery():
+    """(percent, status) of the first battery, or None (desktop PC)."""
+    for d in sorted(glob.glob("/sys/class/power_supply/BAT*")):
+        try:
+            with open(d + "/capacity") as f:
+                cap = int(f.read().strip())
+            with open(d + "/status") as f:
+                st = f.read().strip().lower()
+            return cap, st
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def battery_icon(cap, status):
+    level = max(0, min(100, int(round(cap / 10.0)) * 10))
+    if status == "full" or (status == "charging" and cap >= 99):
+        name = "battery-level-100-charged-symbolic"
+    elif status == "charging":
+        name = "battery-level-%d-charging-symbolic" % level
+    else:
+        name = "battery-level-%d-symbolic" % level
+    theme = Gtk.IconTheme.get_default()
+    return name if theme.has_icon(name) else None
+
+
+def wifi_state():
+    """None = no Wi-Fi switch on this machine, True = on, False = off."""
+    found = None
+    for d in glob.glob("/sys/class/rfkill/rfkill*"):
+        try:
+            with open(d + "/type") as f:
+                if f.read().strip() != "wlan":
+                    continue
+            with open(d + "/soft") as f:
+                soft = f.read().strip()
+            with open(d + "/hard") as f:
+                hard = f.read().strip()
+            on = soft == "0" and hard == "0"
+            found = on if found is None else (found or on)
+        except OSError:
+            continue
+    return found
+
+
+def wifi_view_icon():
+    """Icon name for the Wi-Fi state, or None when there is no Wi-Fi."""
+    theme = Gtk.IconTheme.get_default()
+
+    def pick(*names):
+        for nm in names:
+            if theme.has_icon(nm):
+                return nm
+        return None
+    ifaces = glob.glob("/sys/class/net/*/wireless")
+    st = wifi_state()
+    if st is None and not ifaces:
+        return pick("network-wireless-symbolic") if DEMO else None
+    if st is False:
+        return pick("network-wireless-disabled-symbolic",
+                    "network-wireless-offline-symbolic")
+    up = False
+    for d in ifaces:
+        try:
+            with open(os.path.dirname(d) + "/operstate") as f:
+                up = up or f.read().strip() == "up"
+        except OSError:
+            pass
+    if up or DEMO:
+        return pick("network-wireless-signal-excellent-symbolic",
+                    "network-wireless-symbolic")
+    return pick("network-wireless-offline-symbolic",
+                "network-wireless-symbolic")
+
+
+def run_hw(args, done):
+    """Runs the root helper in a thread; done(output) is called afterwards."""
+    def work():
+        try:
+            r = subprocess.run(["sudo", "-n", HW] + args, capture_output=True,
+                               text=True, timeout=6)
+            out = r.stdout.strip()
+        except Exception:
+            out = ""
+        GLib.idle_add(done, out)
+    threading.Thread(target=work, daemon=True).start()
+
+
+# ---------------- weather (Open-Meteo, no key needed) ----------------
+def wmo(code):
+    table = {0: ("Clear sky", "clear"), 1: ("Mostly clear", "clear"),
+             2: ("Partly cloudy", "partly"), 3: ("Overcast", "cloud"),
+             45: ("Fog", "fog"), 48: ("Fog", "fog"),
+             51: ("Drizzle", "rain"), 53: ("Drizzle", "rain"),
+             55: ("Drizzle", "rain"), 56: ("Freezing drizzle", "rain"),
+             57: ("Freezing drizzle", "rain"), 61: ("Light rain", "rain"),
+             63: ("Rain", "rain"), 65: ("Heavy rain", "rain"),
+             66: ("Freezing rain", "rain"), 67: ("Freezing rain", "rain"),
+             71: ("Light snow", "snow"), 73: ("Snow", "snow"),
+             75: ("Heavy snow", "snow"), 77: ("Snow grains", "snow"),
+             80: ("Rain showers", "rain"), 81: ("Rain showers", "rain"),
+             82: ("Heavy showers", "rain"), 85: ("Snow showers", "snow"),
+             86: ("Snow showers", "snow"), 95: ("Thunderstorm", "storm"),
+             96: ("Thunderstorm, hail", "storm"),
+             99: ("Thunderstorm, hail", "storm")}
+    return table.get(code, ("Cloudy", "cloud"))
+
+
+def _get_json(url):
+    with urllib.request.urlopen(url, timeout=8) as r:
+        return json.load(r)
+
+
+def fetch_weather(city, units, place=None):
+    """Returns (data dict, place) or (None, place). Never raises."""
+    try:
+        if not place:
+            q = urllib.parse.urlencode({"name": city, "count": 1,
+                                        "language": "en", "format": "json"})
+            g = _get_json("https://geocoding-api.open-meteo.com/v1/search?" + q)
+            res = (g.get("results") or [None])[0]
+            if not res:
+                return None, None
+            place = (res["latitude"], res["longitude"],
+                     res.get("name") or city)
+        q = urllib.parse.urlencode({
+            "latitude": place[0], "longitude": place[1],
+            "current": "temperature_2m,weather_code,is_day",
+            "temperature_unit": "fahrenheit" if units == "f" else "celsius"})
+        d = _get_json("https://api.open-meteo.com/v1/forecast?" + q)
+        cur = d["current"]
+        return ({"temp": cur["temperature_2m"], "code": int(cur["weather_code"]),
+                 "day": bool(cur.get("is_day", 1)), "name": place[2]}, place)
+    except Exception as e:
+        print("weather error:", e, file=sys.stderr)
+        return None, place
+
+
+def fetch_news(url):
+    """(source name, [headlines]) from an RSS or Atom feed, or None. Never
+    raises; reads at most 1 MB."""
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "gdm-ui-greeter"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            root = ET.fromstring(r.read(1024 * 1024))
+    except Exception as e:
+        print("news error:", e, file=sys.stderr)
+        return None
+
+    def tag(el):
+        return el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) else ""
+
+    def clean(t):
+        return " ".join((t or "").split())[:220]
+    chan = root
+    if tag(root) == "rss":
+        chan = next((c for c in root if tag(c) == "channel"), root)
+    source, titles = "", []
+    for holder in ([chan] if chan is root else [chan, root]):
+        for ch in holder:
+            t = tag(ch)
+            if t == "title" and not source and holder is chan:
+                source = clean(ch.text)
+            elif t in ("item", "entry"):
+                for sub in ch:
+                    if tag(sub) == "title" and clean(sub.text):
+                        titles.append(clean(sub.text))
+    return source, titles[:20]
+
+
+class WeatherIcon(Gtk.DrawingArea):
+    """Simple flat weather symbol drawn with cairo (no icon theme needed)."""
+
+    def __init__(self, size=72):
+        super().__init__()
+        self.size, self.kind, self.day = size, "clear", True
+        self.get_style_context().add_class("gu-wicon")
+        self.set_size_request(size, size)
+        self.set_valign(Gtk.Align.CENTER)
+        self.connect("draw", self.on_draw)
+
+    def set_kind(self, kind, day):
+        self.kind, self.day = kind, day
+        self.queue_draw()
+
+    # -- pieces --
+    @staticmethod
+    def _cloud_path(cr, x0, y, w):
+        r1, r2, r3 = w * 0.20, w * 0.28, w * 0.18
+        cr.new_sub_path()
+        cr.arc(x0 + r1, y - r1, r1, 0, 2 * math.pi)
+        cr.new_sub_path()
+        cr.arc(x0 + w * 0.46, y - r2 * 1.1, r2, 0, 2 * math.pi)
+        cr.new_sub_path()
+        cr.arc(x0 + w - r3, y - r3, r3, 0, 2 * math.pi)
+        cr.rectangle(x0 + r1, y - r1, (w - r3) - r1, r1)
+
+    @staticmethod
+    def _sun(cr, cx, cy, r, lw):
+        cr.new_sub_path()
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.fill()
+        cr.set_line_width(lw)
+        for i in range(8):
+            a = i * math.pi / 4
+            cr.move_to(cx + math.cos(a) * r * 1.45, cy + math.sin(a) * r * 1.45)
+            cr.line_to(cx + math.cos(a) * r * 1.85, cy + math.sin(a) * r * 1.85)
+        cr.stroke()
+
+    @staticmethod
+    def _moon(cr, cx, cy, r):
+        cr.push_group()
+        cr.new_sub_path()
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.fill()
+        cr.set_operator(cairo.OPERATOR_DEST_OUT)
+        cr.new_sub_path()
+        cr.arc(cx + r * 0.55, cy - r * 0.35, r * 0.85, 0, 2 * math.pi)
+        cr.fill()
+        cr.pop_group_to_source()
+        cr.paint()
+
+    def _heavenly(self, cr, cx, cy, r, s):
+        if self.day:
+            self._sun(cr, cx, cy, r, s * 0.05)
+        else:
+            self._moon(cr, cx, cy, r * 1.2)
+
+    def on_draw(self, widget, cr):
+        s = float(self.size)
+        ctx = widget.get_style_context()
+        col = ctx.get_color(ctx.get_state())
+        cr.set_source_rgba(col.red, col.green, col.blue, col.alpha)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        k = self.kind
+        if k == "clear":
+            self._heavenly(cr, s * 0.5, s * 0.5, s * 0.2, s)
+        elif k == "partly":
+            cr.push_group()
+            self._heavenly(cr, s * 0.38, s * 0.36, s * 0.14, s)
+            cr.set_operator(cairo.OPERATOR_DEST_OUT)  # cut a gap
+            self._cloud_path(cr, s * 0.16, s * 0.80, s * 0.76)
+            cr.set_line_width(s * 0.07)
+            cr.fill_preserve()
+            cr.stroke()
+            cr.set_operator(cairo.OPERATOR_OVER)
+            cr.set_source_rgba(col.red, col.green, col.blue, col.alpha)
+            self._cloud_path(cr, s * 0.16, s * 0.80, s * 0.76)
+            cr.fill()
+            cr.pop_group_to_source()
+            cr.paint()
+        elif k == "cloud":
+            self._cloud_path(cr, s * 0.10, s * 0.72, s * 0.80)
+            cr.fill()
+        elif k == "fog":
+            self._cloud_path(cr, s * 0.15, s * 0.52, s * 0.70)
+            cr.fill()
+            cr.set_line_width(s * 0.06)
+            for yy, x1, x2 in ((0.66, 0.18, 0.82), (0.82, 0.28, 0.72)):
+                cr.move_to(s * x1, s * yy)
+                cr.line_to(s * x2, s * yy)
+            cr.stroke()
+        elif k in ("rain", "snow", "storm"):
+            self._cloud_path(cr, s * 0.12, s * 0.56, s * 0.76)
+            cr.fill()
+            if k == "rain":
+                cr.set_line_width(s * 0.06)
+                for x in (0.28, 0.50, 0.72):
+                    cr.move_to(s * x, s * 0.68)
+                    cr.line_to(s * (x - 0.06), s * 0.88)
+                cr.stroke()
+            elif k == "snow":
+                for x, y in ((0.28, 0.72), (0.50, 0.82), (0.72, 0.72),
+                             (0.39, 0.93), (0.61, 0.93)):
+                    cr.new_sub_path()
+                    cr.arc(s * x, s * y, s * 0.04, 0, 2 * math.pi)
+                    cr.fill()
+            else:
+                pts = ((0.54, 0.62), (0.40, 0.82), (0.50, 0.82),
+                       (0.44, 0.98), (0.64, 0.74), (0.53, 0.74))
+                cr.move_to(s * pts[0][0], s * pts[0][1])
+                for px, py in pts[1:]:
+                    cr.line_to(s * px, s * py)
+                cr.close_path()
+                cr.fill()
+        return False
+
+
+class Canvas(Gtk.Fixed):
+    """Places widgets by percentage over the whole screen: (x %, y %) is
+    where the widget's anchor point sits (default: its middle)."""
+
+    def __init__(self):
+        super().__init__()
+        self.entries = []
+        self._last = {}
+        self.connect("size-allocate", self.relayout)
+
+    def put_item(self, widget, x, y, anchor="center"):
+        """anchor: the name of the point of the widget that sits at (x, y),
+        one of common.ANCHORS (centre, edges middle, corners)."""
+        ax, ay = common.ANCHORS[common.anchor_of(anchor)]
+        self.put(widget, 0, 0)
+        self.entries.append((widget, x, y, ax, ay))
+
+    def relayout(self, *a):
+        w, h = self.get_allocated_width(), self.get_allocated_height()
+        moved = False
+        for widget, x, y, ax, ay in self.entries:
+            if not widget.get_visible():
+                continue
+            nat = widget.get_preferred_size()[1]
+            nh = max(nat.height,
+                     widget.get_preferred_height_for_width(nat.width)[1])
+            px = int(w * x / 100.0 - nat.width * ax)
+            py = int(h * y / 100.0 - nh * ay)
+            px = min(max(px, 0), max(0, w - nat.width))   # stay on screen
+            py = min(max(py, 0), max(0, h - nh))
+            if self._last.get(widget) != (px, py):
+                self._last[widget] = (px, py)
+                self.move(widget, px, py)
+                moved = True
+        if moved:        # a widget that appears late must be placed at once
+            GLib.idle_add(self._again)
+
+    def _again(self):
+        self.queue_resize()
+        return False
+
+
+ANIM_DIR = "/usr/share/gdm-ui-greeter/animation"
+
+
+def load_custom_animation(path):
+    """The draw() module of a custom animation, or None. Only an admin-
+    installed (root-owned) file is run; the demo/preview also accepts the
+    person's own file, because it runs as that person anyway."""
+    if not path:
+        return None
+    real = os.path.realpath(path)
+    ok = trusted_file(real) and real.startswith(ANIM_DIR + "/")
+    if not ok and not (DEMO and os.path.isfile(real)):
+        print("custom animation ignored (not a root-owned file in %s): %s"
+              % (ANIM_DIR, path), file=sys.stderr)
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("gdm_custom_anim", real)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        if not callable(getattr(mod, "draw", None)):
+            raise ValueError("no draw() function")
+        return mod
+    except Exception:
+        traceback.print_exc()
+        return None
+
+
+class Curtain(Gtk.DrawingArea):
+    """Full-screen layer on top of everything: the black of the fade at the
+    start and at the end, and the loading animation shown after a good
+    login (styles: arc, dots, pulse, or a custom draw(cr, w, h, t))."""
+
+    def __init__(self):
+        super().__init__()
+        self.alpha = 0.0
+        self.spin_at = None          # where the animation is, or None
+        self.spin_alpha = 1.0        # how visible it is (fades in)
+        self.where = None            # function giving that place right now
+        self.fg = (1.0, 1.0, 1.0)
+        self.style = "arc"
+        self.size = 48                # nominal size in pixels (48 = normal)
+        self.custom = None
+        self.t0 = 0.0
+        self.angle = 0.0
+        self._timer = 0
+        self.connect("draw", self.on_draw)
+        self.connect("destroy", lambda *a: self.stop_spin())
+
+    def set_alpha(self, a):
+        self.alpha = a
+        self.queue_draw()
+
+    def set_spin_alpha(self, a):
+        self.spin_alpha = a
+        self.queue_draw()
+
+    def start_spin(self, where, fg, style="arc", custom=None, size=48):
+        self.where, self.fg = where, fg
+        self.style, self.custom = style, custom
+        self.size = max(24, min(200, size))
+        self.t0 = time.monotonic()
+        self.spin_at = where()
+        if not self._timer:
+            self._timer = GLib.timeout_add(40, self._tick)     # 25 / second
+        self.queue_draw()
+
+    def stop_spin(self):
+        self.spin_at = self.where = self.custom = None
+        self.spin_alpha = 1.0
+        if self._timer:
+            GLib.source_remove(self._timer)
+            self._timer = 0
+        self.queue_draw()
+
+    def _tick(self):
+        self.angle = (self.angle + 0.5) % (2 * math.pi)
+        self.queue_draw()
+        return True
+
+    def on_draw(self, widget, cr):
+        if self.alpha > 0:
+            cr.set_source_rgba(0, 0, 0, self.alpha)
+            cr.paint()
+        if self.where:
+            self.spin_at = self.where()      # always the middle of the box
+        if self.spin_at and self.spin_alpha > 0:
+            a = self.alpha          # dark on a light screen, white on black
+            col = [f * (1 - a) + a for f in self.fg]
+            x, y = self.spin_at
+            sa = self.spin_alpha
+            t = time.monotonic() - self.t0
+            cr.save()                 # draw around (0, 0), scaled to the size
+            cr.translate(x, y)
+            cr.scale(self.size / 48.0, self.size / 48.0)
+            x = y = 0.0
+            if self.style == "custom" and self.custom is not None:
+                self.draw_custom(cr, x, y, col, sa, t)
+            elif self.style == "dots":
+                for i in range(8):
+                    ang = i * math.pi / 4
+                    k = (1.0 - ((t * 1.2 - i / 8.0) % 1.0))   # chasing fade
+                    cr.set_source_rgba(col[0], col[1], col[2],
+                                       sa * (0.2 + 0.8 * k))
+                    cr.new_sub_path()
+                    cr.arc(x + 18 * math.cos(ang), y + 18 * math.sin(ang),
+                           4.0, 0, 2 * math.pi)
+                    cr.fill()
+            elif self.style == "ring":                 # comet with a tail
+                head = t * 5.0
+                cr.set_line_width(4)
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                for j in range(20):
+                    cr.set_source_rgba(col[0], col[1], col[2],
+                                       sa * (1 - j / 20.0) ** 1.6)
+                    cr.new_sub_path()
+                    cr.arc(x, y, 20, head - j * 0.13 - 0.13, head - j * 0.13)
+                    cr.stroke()
+            elif self.style == "bars":
+                cr.set_line_width(5)
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                for i in range(5):
+                    k = 0.5 + 0.5 * math.sin(t * 6.0 - i * 0.7)
+                    hh = 6 + 22 * k
+                    cr.set_source_rgba(col[0], col[1], col[2],
+                                       sa * (0.45 + 0.55 * k))
+                    cr.move_to(x + (i - 2) * 10, y - hh / 2)
+                    cr.line_to(x + (i - 2) * 10, y + hh / 2)
+                    cr.stroke()
+            elif self.style == "orbit":
+                for i, al in enumerate((1.0, 0.65, 0.35)):
+                    ang = t * 3.2 + i * 2 * math.pi / 3
+                    cr.set_source_rgba(col[0], col[1], col[2], sa * al)
+                    cr.new_sub_path()
+                    cr.arc(x + 18 * math.cos(ang), y + 18 * math.sin(ang),
+                           4.5, 0, 2 * math.pi)
+                    cr.fill()
+            elif self.style == "bounce":
+                for i in range(3):
+                    up = abs(math.sin(t * 5.0 - i * 0.6)) * 12
+                    cr.set_source_rgba(col[0], col[1], col[2],
+                                       sa * (0.5 + 0.5 * (up / 12.0)))
+                    cr.new_sub_path()
+                    cr.arc(x + (i - 1) * 17, y + 6 - up, 5, 0, 2 * math.pi)
+                    cr.fill()
+            elif self.style == "ripple":
+                cr.set_line_width(2.5)
+                for i in range(2):
+                    k = (t * 0.8 + i * 0.5) % 1.0
+                    cr.set_source_rgba(col[0], col[1], col[2],
+                                       sa * (1 - k) * 0.9)
+                    cr.new_sub_path()
+                    cr.arc(x, y, 4 + 26 * k, 0, 2 * math.pi)
+                    cr.stroke()
+                cr.set_source_rgba(col[0], col[1], col[2], sa)
+                cr.new_sub_path()
+                cr.arc(x, y, 3.5, 0, 2 * math.pi)
+                cr.fill()
+            elif self.style == "dual":                 # two turning arcs
+                cr.set_line_width(3.5)
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                for r, al, sp in ((20, 1.0, 4.0), (12, 0.7, -6.0)):
+                    cr.set_source_rgba(col[0], col[1], col[2], 0.2 * sa)
+                    cr.new_sub_path()
+                    cr.arc(0, 0, r, 0, 2 * math.pi)
+                    cr.stroke()
+                    cr.set_source_rgba(col[0], col[1], col[2], al * sa)
+                    cr.new_sub_path()
+                    cr.arc(0, 0, r, t * sp, t * sp + math.pi * 0.6)
+                    cr.stroke()
+            elif self.style == "infinity":             # dot on a figure 8
+                for j in range(16):
+                    u = t * 4.0 - j * 0.16
+                    d = 1.0 + math.sin(u) ** 2
+                    k = 1.0 - j / 16.0
+                    cr.set_source_rgba(col[0], col[1], col[2],
+                                       sa * k ** 1.3)
+                    cr.new_sub_path()
+                    cr.arc(22 * math.cos(u) / d,
+                           22 * math.sin(u) * math.cos(u) / d,
+                           2.0 + 2.5 * k, 0, 2 * math.pi)
+                    cr.fill()
+            elif self.style == "grid":                 # 3 x 3 dots, a wave
+                for i in range(3):
+                    for j in range(3):
+                        k = 0.5 + 0.5 * math.sin(t * 5.0 - (i + j) * 0.9)
+                        cr.set_source_rgba(col[0], col[1], col[2],
+                                           sa * (0.25 + 0.75 * k))
+                        cr.new_sub_path()
+                        cr.arc((i - 1) * 13, (j - 1) * 13, 2.5 + 2.5 * k,
+                               0, 2 * math.pi)
+                        cr.fill()
+            elif self.style == "squares":              # four chasing squares
+                for n, (dx, dy) in enumerate(((-8, -8), (8, -8),
+                                              (8, 8), (-8, 8))):
+                    k = ((t * 3.0 - n) % 4.0) / 4.0
+                    cr.set_source_rgba(col[0], col[1], col[2],
+                                       sa * (0.2 + 0.8 * (1.0 - k)))
+                    cr.rectangle(dx - 6, dy - 6, 12, 12)
+                    cr.fill()
+            elif self.style == "clock":                # turning clock hands
+                cr.set_line_width(3)
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                cr.set_source_rgba(col[0], col[1], col[2], 0.3 * sa)
+                cr.new_sub_path()
+                cr.arc(0, 0, 21, 0, 2 * math.pi)
+                cr.stroke()
+                cr.set_source_rgba(col[0], col[1], col[2], sa)
+                for length, speed in ((16, 5.0), (10, 5.0 / 12.0)):
+                    ang = t * speed - math.pi / 2
+                    cr.new_path()
+                    cr.move_to(0, 0)
+                    cr.line_to(length * math.cos(ang), length * math.sin(ang))
+                    cr.stroke()
+                cr.new_sub_path()
+                cr.arc(0, 0, 2.2, 0, 2 * math.pi)
+                cr.fill()
+            elif self.style == "pulse":
+                k = 0.5 + 0.5 * math.sin(t * 3.0)
+                cr.set_source_rgba(col[0], col[1], col[2], sa * (0.25 + 0.6 * k))
+                cr.new_sub_path()
+                cr.arc(x, y, 10 + 12 * k, 0, 2 * math.pi)
+                cr.fill()
+            else:
+                r = 20
+                cr.set_line_width(4)
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                cr.set_source_rgba(col[0], col[1], col[2], 0.25 * sa)
+                cr.new_sub_path()
+                cr.arc(x, y, r, 0, 2 * math.pi)
+                cr.stroke()
+                cr.set_source_rgba(col[0], col[1], col[2], sa)
+                cr.new_sub_path()
+                cr.arc(x, y, r, self.angle, self.angle + math.pi * 0.55)
+                cr.stroke()
+            cr.restore()
+        return False
+
+    def draw_custom(self, cr, x, y, col, sa, t):
+        mod = self.custom
+        try:
+            size = int(max(16, min(400, getattr(mod, "SIZE", 64))))
+            mod.FG = tuple(col)           # optional: the text colour
+            cr.save()
+            cr.translate(x - size / 2.0, y - size / 2.0)
+            cr.rectangle(0, 0, size, size)
+            cr.clip()
+            cr.push_group()
+            mod.draw(cr, size, size, t)
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(sa)
+            cr.restore()
+        except Exception:
+            traceback.print_exc()
+            self.custom = None            # broken: use the arc from now on
+            self.style = "arc"
+
+
+class Greeter(Gtk.Window):
+    def __init__(self, gate=True):
+        super().__init__()
+        self._reset_state(gate)
+        self.connect("destroy", lambda *a: setattr(self, "_dead", True))
+        self.connect("realize", self.set_pointer)
+        self.apply_gtk_settings()
+        self.load_data()
+        self.setup_geometry()
+        self.build_ui()
+        self.a11y_defaults()
+        self.add_events(Gdk.EventMask.KEY_PRESS_MASK
+                        | Gdk.EventMask.BUTTON_PRESS_MASK
+                        | Gdk.EventMask.POINTER_MOTION_MASK)
+        self.connect("key-press-event", self.on_key)
+        self.connect("button-press-event", self.on_activity)
+        self.connect("motion-notify-event", self.on_activity)
+        self.keymap = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
+        self.keymap.connect("state-changed", lambda *a: self.update_caps())
+        self.tick()
+        GLib.timeout_add_seconds(1, self.tick)
+
+
+    def _reset_state(self, gate):
+        self.cfg = Cfg(CONF)
+        self._gate = gate             # hide the start-up until it is ready
+        self._dead = False            # set when the window is destroyed
+        self.locked = False           # an open session is locked
+        self._msg_custom = False      # a real message is showing, not the hint
+        self._pwlen = {}              # learned password lengths
+        self._secret_count = 0        # password prompts answered this attempt
+        self._typed_len = 0
+        self._auto_busy = False
+        self._auto_sent = False
+        self.sound_initial = None
+        self._waiting = set()         # things the start-up gate waits for
+        self._gate_t0 = 0.0
+        self.items = self.load_items()
+        self.pitems = self.load_panel_items()
+        self.procs = {}
+        self.prompt_pending = False
+        self.secret = True
+        self.reveal = False
+        self.cur_user = None
+        self.manual = False
+        self.session_key = None
+        self.scr = Gdk.Screen.get_default()
+        self.css_provider = None
+        self.hc_provider = None
+        self.tints = {}
+        self.rows = {}
+        self.page = "lock"
+        self.last_input = time.monotonic()
+        self.lock_on = self.cfg.get("lock_screen")
+        self._starting = True
+        self._panel_gen = 0
+        self._bg_user = object()      # whose background is showing
+        self._ub_gen = 0              # user-switch fade generation
+        self._shown_once = False      # first user selection is not animated
+        self._manual_stage = 0        # other user: 0 = asking name, 1 = password
+        self.NAME_HINT = "Enter your user name."
+        self._manual_name = ""        # name typed under "not listed?"
+        self.user_list = None         # the list widget (None = never built)
+        self._ticks = 0
+        self.wifi_btn = None
+        self.sound_btn = None
+        self.sound_on = None
+
+    def rebuild(self):
+        """Preview only: build everything again inside this same window.
+        There is no new window, so the window manager has nothing to raise
+        or to give the keyboard focus to, and nothing can flicker."""
+        page, user = self.page, self.cur_user
+        for attr in ("css_provider", "hc_provider", "auto_provider"):
+            p = getattr(self, attr, None)
+            if p is not None:
+                Gtk.StyleContext.remove_provider_for_screen(self.scr, p)
+                setattr(self, attr, None)
+        child = self.get_child()
+        if child is not None:
+            self.remove(child)
+            child.destroy()
+        self._no_present = True            # never take the focus
+        self._reset_state(False)
+        self.apply_gtk_settings()
+        self.load_data()
+        self.build_ui()
+        self.a11y_defaults()
+        self.show_all()
+        self.start()
+        if page == "login" and self.lock_on:
+            dur = self.stack.get_transition_duration()
+            self.stack.set_transition_duration(0)
+            self.show_login()
+            self.stack.set_transition_duration(dur)
+        if user and user != self.cur_user:
+            self.select_user(user)
+
+    # ---------- setup ----------
+    def apply_gtk_settings(self):
+        st = Gtk.Settings.get_default()
+        for key, prop in (("gtk_theme", "gtk-theme-name"),
+                          ("icon_theme", "gtk-icon-theme-name"),
+                          ("cursor_theme", "gtk-cursor-theme-name"),
+                          ("font", "gtk-font-name")):
+            v = self.cfg.get(key)
+            if v:
+                st.set_property(prop, v)
+        if self.cfg.get("cursor_size") > 0:      # login-screen pointer size
+            st.set_property("gtk-cursor-theme-size",
+                            self.cfg.get("cursor_size"))
+
+    def load_data(self):
+        if DEMO:
+            face = os.path.expanduser("~/.face")
+            try:   # the real account name lets the preview show YOUR choices
+                me = pwd.getpwuid(os.getuid()).pw_name
+            except KeyError:
+                me = "demo"
+            self.users = [
+                {"name": me, "display": "Demo User",
+                 "image": find_avatar(me, face),
+                 "session": "xfce", "background": None, "layout": None},
+                {"name": "guest", "display": "Another User", "image": None,
+                 "session": "xfce", "background": None, "layout": None}]
+            self.sessions = self.visible_sessions(
+                [("xfce", "Xfce Session"), ("gnome", "GNOME")])
+            self.layouts = [(None, "us", "EN", "English (US)"),
+                            (None, "bd", "BD", "Bangla")]
+            self.all_layouts = list(self.layouts)
+            self.layout_table = {"system": [], "users": {}}
+            self.hostname = socket.gethostname()
+            self.can = dict(suspend=True, hibernate=True, restart=True,
+                            shutdown=True)
+            self.greeter = None
+            return
+        self.users = []
+        for u in LightDM.UserList.get_instance().get_users():
+            self.users.append({"name": u.get_name(),
+                               "display": u.get_display_name() or u.get_name(),
+                               "image": find_avatar(u.get_name(),
+                                                    u.get_image()),
+                               "session": u.get_session(),
+                               "background": u.get_background(),
+                               "layout": u.get_layout()})
+        self.add_remembered_users()
+        self.sessions = self.visible_sessions(
+            [(s.get_key(), s.get_name()) for s in LightDM.get_sessions()])
+        self.layouts = []
+        self.layout_table = common.load_layout_table()
+        try:
+            for lay in LightDM.get_layouts():
+                name = lay.get_name()
+                self.layouts.append((lay, name,
+                                     lay.get_short_description() or name,
+                                     lay.get_description() or name))
+        except Exception as e:
+            print("layout error:", e, file=sys.stderr)
+        self.all_layouts = list(self.layouts)
+        self.hostname = LightDM.get_hostname()
+        self.can = dict(suspend=LightDM.get_can_suspend(),
+                        hibernate=LightDM.get_can_hibernate(),
+                        restart=LightDM.get_can_restart(),
+                        shutdown=LightDM.get_can_shutdown())
+        g = LightDM.Greeter()
+        g.connect("show-prompt", self.on_prompt)
+        g.connect("show-message", self.on_message)
+        g.connect("authentication-complete", self.on_auth_complete)
+        self.greeter = g
+
+    # ---------- accounts typed in by hand are remembered ----------
+    EXTRA_MAX = 20
+
+    def _extra_path(self):
+        return os.path.expanduser("~/.cache/gdm-ui-greeter/extra-users")
+
+    def _read_extras(self):
+        try:
+            with open(self._extra_path()) as f:
+                return [ln.strip() for ln in f if ln.strip()]
+        except OSError:
+            return []
+
+    def _write_extras(self, names):
+        try:
+            os.makedirs(os.path.dirname(self._extra_path()), exist_ok=True)
+            with open(self._extra_path(), "w") as f:
+                f.write("".join(n + "\n" for n in names))
+        except OSError:
+            pass
+
+    def add_remembered_users(self):
+        """Accounts LightDM did not list but that once logged in by hand.
+        Checked against the system's accounts on every start: an account
+        that no longer exists disappears, and one that LightDM now lists by
+        itself is not shown twice."""
+        listed = {u["name"] for u in self.users}
+        stored = self._read_extras()
+        keep = []
+        for n in stored:
+            if usable_account(n) and n not in listed and n not in keep:
+                keep.append(n)
+        if keep != stored:
+            self._write_extras(keep)
+        for n in keep:
+            pw = usable_account(n)
+            self.users.append({
+                "name": n, "image": find_avatar(n, None),
+                "display": pw.pw_gecos.split(",")[0].strip() or n,
+                "session": None, "background": None, "layout": None})
+
+    def remember_user(self, name):
+        if not usable_account(name):
+            return
+        if any(u["name"] == name for u in self.users):
+            return
+        names = [n for n in self._read_extras() if n != name]
+        self._write_extras((names + [name])[-self.EXTRA_MAX:])
+
+    def visible_sessions(self, found):
+        """Installed desktop environments minus the ones hidden in settings
+        (never an empty list)."""
+        hidden = {k.strip() for k in self.cfg.get("hidden_sessions").split(",")
+                  if k.strip()}
+        shown = [t for t in found if t[0] not in hidden]
+        return shown or list(found)
+
+    def setup_geometry(self):
+        if DEMO:
+            self.W, self.H = 1000, 640
+            self.set_default_size(self.W, self.H)
+            self.set_title("GDM-UI-based LightDM Greeter (preview)")
+            return
+        disp = Gdk.Display.get_default()
+        mon = disp.get_primary_monitor() or disp.get_monitor(0)
+        geo = mon.get_geometry()
+        self.W, self.H = geo.width, geo.height
+        self.set_decorated(False)
+        self.set_default_size(geo.width, geo.height)
+        self.move(geo.x, geo.y)
+
+    def set_pointer(self, *a):
+        """Make the mouse pointer visible. A fresh X server has no pointer
+        shape on its root window, so the pointer would be invisible; other
+        greeters set one too. The shape comes from the login screen's own
+        cursor theme (Look & feel page), which has nothing to do with the
+        pointer after login."""
+        try:
+            display = Gdk.Display.get_default()
+            cur = Gdk.Cursor.new_from_name(display, "left_ptr") \
+                or Gdk.Cursor.new_for_display(display, Gdk.CursorType.LEFT_PTR)
+            win = self.get_window()
+            if win is not None:
+                win.set_cursor(cur)
+            if not DEMO:         # never touch the root cursor of a desktop
+                root = Gdk.get_default_root_window()
+                if root is not None:
+                    root.set_cursor(cur)
+        except Exception:
+            traceback.print_exc()
+
+    def load_items(self):
+        c = self.cfg
+        items = common.parse_items(c.get("welcome_items"))
+        if items is None:        # not saved yet: carry the old settings over
+            items = common.legacy_items(
+                lambda k, d: c.get(k) if k in DEFAULTS else d)
+        return items
+
+    def load_panel_items(self):
+        c = self.cfg
+        items = common.parse_panel(c.get("panel_items"))
+        if items is None:        # not saved yet: carry the old yes/no over
+            items = common.legacy_panel(
+                lambda k, d: c.get(k) if k in DEFAULTS else d)
+        return items
+
+    def has_item(self, kind):
+        return any(i["type"] == kind for i in self.pitems)
+
+    def install_css(self, tint):
+        text, dark, accent = make_css(self.cfg, tint, self.items,
+                                      self.pitems)
+        p = Gtk.CssProvider()
+        p.load_from_data(text.encode())
+        if self.css_provider:
+            Gtk.StyleContext.remove_provider_for_screen(self.scr,
+                                                        self.css_provider)
+        Gtk.StyleContext.add_provider_for_screen(
+            self.scr, p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.css_provider = p
+        self.bg.set_style(dark, accent, self.cfg.get("tint_strength"))
+        self.update_auto()
+
+    def update_auto(self):
+        """The colour palette of the picture that is shown now (also called
+        again whenever the background changes, e.g. in a slideshow)."""
+        c = self.cfg
+        items = getattr(self, "items", None)
+        if items is None or getattr(self, "pitems", None) is None:
+            return
+        uses_auto = any(i.get("color") in common.AUTO
+                        or i.get("color2") in common.AUTO for i in items)
+        if not (c.get("pal_enabled") or uses_auto):
+            self.set_palette_css(None)
+            self.bg.dim_boost = 0.0
+            return
+        light = sum(self.bg.overlay) < 384          # dark theme: light text
+        opts = {k: c.get(k) for k in common.PAL_DEFAULTS}
+        pal = common.make_palette(self.bg.sample, light, self.bg.overlay,
+                                  self.bg.dim, opts,
+                                  (self.bg.overlay, c.get("panel_opacity")))
+        boost = pal["dim_used"] if pal["dim_used"] > self.bg.dim else 0.0
+        self.boost_from, self.boost_to = self.bg.dim_boost, boost
+        self._light_text = light
+        old = getattr(self, "pal_now", None)
+        ms = c.get("pal_fade_ms")
+        if old is None or ms <= 0:
+            self.pal_now = dict(pal)
+            self.bg.dim_boost = boost
+            self.bg.queue_draw()
+            self.set_palette_css(self.pal_now)
+            return
+        self.pal_from, self.pal_to = dict(old), dict(pal)
+        self.pal_t0, self.pal_ms = time.monotonic(), float(ms)
+        if not getattr(self, "_pal_timer", 0):
+            self._pal_timer = GLib.timeout_add(40, self._pal_step)
+
+    def _pal_step(self):
+        k = min(1.0, (time.monotonic() - self.pal_t0) * 1000.0 / self.pal_ms)
+        k = k * k * (3 - 2 * k)
+        cur = dict(self.pal_to)
+        for key in ("c1", "c2", "c3", "dim"):
+            a = [int(self.pal_from[key][i:i + 2], 16) for i in (1, 3, 5)]
+            b = [int(self.pal_to[key][i:i + 2], 16) for i in (1, 3, 5)]
+            cur[key] = "#%02x%02x%02x" % tuple(
+                round(a[j] + (b[j] - a[j]) * k) for j in range(3))
+        self.pal_now = cur
+        self.bg.dim_boost = (self.boost_from
+                             + (self.boost_to - self.boost_from) * k)
+        self.bg.queue_draw()
+        self.set_palette_css(cur)
+        if k >= 1.0:
+            self._pal_timer = 0
+            return False
+        return True
+
+    def set_palette_css(self, pal):
+        old = getattr(self, "auto_provider", None)
+        if old:
+            Gtk.StyleContext.remove_provider_for_screen(self.scr, old)
+            self.auto_provider = None
+        if pal is None:
+            return
+        text = palette_css(self.cfg, self.items, self.pitems, pal,
+                           getattr(self, "_light_text", True))
+        p = Gtk.CssProvider()
+        try:
+            p.load_from_data(text.encode())
+        except Exception:
+            traceback.print_exc()
+            return
+        Gtk.StyleContext.add_provider_for_screen(
+            self.scr, p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        self.auto_provider = p
+
+    def apply_tint(self, user):
+        colour = None
+        if self.cfg.get("user_tint") and user:
+            key = user["name"]
+            if key not in self.tints:
+                found = None
+                for path in (user.get("background"), user.get("image")):
+                    if path and trusted_file(path):
+                        found = dominant_colour(path)
+                        if found:
+                            break
+                self.tints[key] = found
+            colour = self.tints[key]
+        self.install_css(colour)
+
+    # ---------- UI ----------
+    def build_ui(self):
+        c = self.cfg
+        overlay = Gtk.Overlay()
+        self.add(overlay)
+        self.bg = Background(c.get("blur"), c.get("dim"))
+        self.bg.on_sample = self.update_auto
+        overlay.add(self.bg)
+        self.apply_background(None)
+
+        self.stack = Gtk.Stack()
+        anim = c.get("lock_animation")
+        T = Gtk.StackTransitionType
+        # name: (welcome -> login box, login box -> welcome, milliseconds)
+        moves = {
+            "slide": (T.SLIDE_UP, T.SLIDE_DOWN, 450),
+            "slide_down": (T.SLIDE_DOWN, T.SLIDE_UP, 450),
+            "slide_left": (T.SLIDE_LEFT, T.SLIDE_RIGHT, 450),
+            "slide_right": (T.SLIDE_RIGHT, T.SLIDE_LEFT, 450),
+            "cover_up": (T.OVER_UP, T.UNDER_DOWN, 500),
+            "cover_down": (T.OVER_DOWN, T.UNDER_UP, 500),
+            "cover_left": (T.OVER_LEFT, T.UNDER_RIGHT, 500),
+            "cover_right": (T.OVER_RIGHT, T.UNDER_LEFT, 500),
+            "fade": (T.CROSSFADE, T.CROSSFADE, 350),
+            "fade_slow": (T.CROSSFADE, T.CROSSFADE, 800),
+        }
+        self.t_in, self.t_out, ms = moves.get(anim, (T.NONE, T.NONE, 350))
+        self.stack.set_transition_duration(ms)
+        self.stack.add_named(self.build_lock_page(), "lock")
+        self.stack.add_named(self.build_login_page(), "login")
+        overlay.add_overlay(self.stack)
+        self.curtain = Curtain()          # black fades, and the spinner
+        if self._gate:
+            self.curtain.alpha = 1.0      # black until everything is loaded
+        else:
+            self.curtain.set_no_show_all(True)
+        overlay.add_overlay(self.curtain)
+        overlay.set_overlay_pass_through(self.curtain, True)
+        self.apply_tint(None)
+
+    def build_lock_page(self):
+        """The welcome screen: items placed by percentage."""
+        ev = Gtk.EventBox()
+        ev.set_visible_window(False)
+        ev.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        ev.connect("button-press-event", lambda *a: self.show_login())
+        self.canvas = Canvas()
+        self.timed = []             # called every second (clock, weekday)
+        self.weather_cards = []
+        self.news_items = []
+        self.vstatus = []           # view-only battery / Wi-Fi icons
+        for i, it in enumerate(self.items):
+            if it["type"] == "vclock":
+                self.build_vclock(i, it)
+                continue
+            w = self.build_item(i, it)
+            if w is not None:
+                self.canvas.put_item(w, it["x"], it["y"], it.get("anchor"))
+        ev.add(self.canvas)
+        return ev
+
+    def _label(self, classes, xalign=0.5):
+        lb = Gtk.Label()
+        lb.set_xalign(xalign)
+        for cl in classes:
+            lb.get_style_context().add_class(cl)
+        return lb
+
+    def build_vclock(self, i, it):
+        """Vertical clock: hours over minutes (nothing above or below), a
+        date and the status icons, each placed on its own."""
+        n = "gu-wi%d-" % i
+        box = Gtk.Fixed()
+        hh = self._label(["gu-vclock", n + "a"])
+        mm = self._label(["gu-vclock", n + "m"])
+        box.put(hh, 0, 0)
+        box.put(mm, 0, 0)
+        last = {}
+
+        def lay():
+            """Hours over minutes, centred; gap = it["line_gap"] px."""
+            a, b = hh.get_preferred_size()[1], mm.get_preferred_size()[1]
+            w = max(a.width, b.width)
+            gap = max(-a.height + 1, it["line_gap"])
+            state = (w, a.width, b.width, a.height, b.height)
+            if last.get("s") == state:
+                return
+            last["s"] = state
+            box.set_size_request(w, max(1, a.height + b.height + gap))
+            box.move(hh, (w - a.width) // 2, 0)
+            box.move(mm, (w - b.width) // 2, a.height + gap)
+
+        # The first measuring can happen before the window is shown and the
+        # big font is applied (the labels are then much smaller than they
+        # will be), so hours and minutes would sit on top of each other
+        # until the next tick. Measure again whenever a label gets its real
+        # size, when the style changes and when the clock is shown.
+        pending = []
+
+        def lay_soon(*a):
+            if not pending:
+                pending.append(1)
+
+                def run():
+                    del pending[:]
+                    lay()
+                    return False
+                GLib.idle_add(run)
+        for wd in (hh, mm):
+            wd.connect("size-allocate", lay_soon)
+            wd.connect("style-updated", lay_soon)
+        box.connect("map", lay_soon)
+        self.canvas.put_item(box, it["x"], it["y"], it.get("anchor"))
+        d = None
+        if it["show_date"]:
+            d = self._label(["gu-date", n + "b"], 0.0)
+            self.canvas.put_item(d, it["dx"], it["dy"],
+                                 it.get("danchor", "left"))
+        if it["show_status"]:
+            st = Gtk.Box(spacing=max(6, it["status_size"] // 2))
+            st.get_style_context().add_class("gu-status")
+            st.get_style_context().add_class(n + "s")
+            wifi, bat = Gtk.Image(), Gtk.Image()
+            for im in (wifi, bat):
+                im.set_pixel_size(it["status_size"])
+                im.set_no_show_all(True)
+            st.pack_start(wifi, False, False, 0)
+            st.pack_start(bat, False, False, 0)
+            self.canvas.put_item(st, it["sx"], it["sy"],
+                                 it.get("sanchor", "right"))
+            self.vstatus.append((st, wifi, bat))
+
+        def upd(hh=hh, mm=mm, d=d, it=it):
+            hh.set_text(safe_time(it["hour_format"], "%H"))
+            mm.set_text(safe_time(it["minute_format"], "%M"))
+            lay()
+            if d is not None:
+                d.set_text(safe_time(it["date_format"], "%A, %B %d"))
+        self.timed.append(upd)
+
+    def update_vstatus(self):
+        """Battery and Wi-Fi icons of the vertical clock: view only."""
+        for st, wifi, bat in self.vstatus:
+            b = read_battery()
+            if b is None and DEMO:
+                b = (76, "discharging")          # preview only
+            icon = battery_icon(*b) if b else None
+            if icon:
+                bat.set_from_icon_name(icon, Gtk.IconSize.MENU)
+                bat.set_pixel_size(wifi.get_pixel_size())
+                bat.show()
+            else:
+                bat.hide()
+            name = wifi_view_icon()
+            if name:
+                wifi.set_from_icon_name(name, Gtk.IconSize.MENU)
+                wifi.set_pixel_size(bat.get_pixel_size())
+                wifi.show()
+            else:
+                wifi.hide()
+            st.set_visible(bat.get_visible() or wifi.get_visible())
+
+    def build_item(self, i, it):
+        kind = it["type"]
+        n = "gu-wi%d-" % i
+        if kind == "clock":
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            t = self._label(["gu-clock", n + "a"])
+            box.pack_start(t, False, False, 0)
+            d = None
+            if it["show_date"]:
+                d = self._label(["gu-date", n + "b"])
+                box.pack_start(d, False, False, 0)
+
+            def upd(t=t, d=d, it=it):
+                t.set_text(safe_time(it["time_format"], "%H:%M"))
+                if d is not None:
+                    d.set_text(safe_time(it["date_format"], "%A, %d %B"))
+            self.timed.append(upd)
+            return box
+        if kind == "weekday":
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            t = self._label(["gu-wkd", n + "a"])
+            box.pack_start(t, False, False, 0)
+            d = None
+            if it["show_date"]:
+                d = self._label(["gu-wkd2", n + "b"])
+                box.pack_start(d, False, False, 0)
+
+            def upd(t=t, d=d, it=it):
+                day = safe_time(it["format"], "%A")
+                t.set_text(day.upper() if it["uppercase"] else day)
+                if d is not None:
+                    d.set_text(safe_time(it["date_format"], "%d %B %Y"))
+            self.timed.append(upd)
+            return box
+        if kind == "text":
+            lb = self._label(["gu-txt", n + "a"])
+            lb.set_text(it["text"])
+            lb.set_justify(Gtk.Justification.CENTER)   # new lines: as typed
+            return lb
+        if kind == "weather":
+            return self.build_weather_item(i, it)
+        if kind == "news":
+            return self.build_news_item(i, it)
+        return None
+
+    def build_weather_item(self, i, it):
+        """Symbol on the left, text on the right, no border; hidden until the
+        first data has arrived (and always hidden if there is no city)."""
+        n = "gu-wi%d-" % i
+        icon = WeatherIcon(max(24, min(400, int(72 * it["size"] / 34.0))))
+        icon.get_style_context().add_class(n + "i")
+        temp = self._label(["gu-wtemp", n + "a"], 0)
+        cond = self._label(["gu-wtext", n + "b"], 0)
+        city = self._label(["gu-wtext", n + "b"], 0)
+        info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        info.set_valign(Gtk.Align.CENTER)
+        for w in (temp, cond, city):
+            info.pack_start(w, False, False, 0)
+        card = Gtk.Box(spacing=14)
+        card.pack_start(icon, False, False, 0)
+        card.pack_start(info, False, False, 0)
+        card.set_no_show_all(True)
+        self.weather_cards.append({"item": it, "card": card, "icon": icon,
+                                   "temp": temp, "cond": cond, "city": city,
+                                   "place": None})
+        return card
+
+    def build_news_item(self, i, it):
+        """News: left-aligned, the source small on top, the headline below,
+        at a fixed width; a long headline breaks into lines and ends with
+        '...'. Hidden until headlines are there (the last ones loaded are
+        kept for when the computer is offline)."""
+        n = "gu-wi%d-" % i
+        width = max(120, int(self.W * it["width"] / 100.0))
+        src = self._label(["gu-news2", n + "b"], 0)
+        src.set_ellipsize(Pango.EllipsizeMode.END)
+        src.set_width_chars(1)           # the width is exactly the fixed one,
+        src.set_max_width_chars(1)       # not "the whole text on one line"
+        src.set_size_request(width, -1)
+        head = self._label(["gu-news", n + "a"], 0)
+        head.set_justify(Gtk.Justification.LEFT)
+        head.set_line_wrap(True)
+        head.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        head.set_lines(it["lines"])
+        head.set_ellipsize(Pango.EllipsizeMode.END)
+        head.set_width_chars(1)
+        head.set_max_width_chars(1)
+        head.set_valign(Gtk.Align.START)
+        # a fixed height keeps the block still when the headline changes
+        head.set_size_request(width, int(it["size"] * 1.45) * it["lines"])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        if it["source"]:
+            box.pack_start(src, False, False, 0)
+        box.pack_start(head, False, False, 0)
+        box.set_no_show_all(True)
+        self.news_items.append({"item": it, "box": box, "head": head,
+                                "src": src, "titles": [], "source": "",
+                                "idx": 0, "rotating": False})
+        return box
+
+    def _news_cache(self, url):
+        name = hashlib.sha1(url.encode()).hexdigest()[:12]
+        return os.path.expanduser("~/.cache/gdm-ui-greeter/news-%s.json" % name)
+
+    def news_start(self):
+        for e in self.news_items:
+            url = e["item"]["url"]
+            if not url:
+                continue
+            try:                        # last headlines, shown at once
+                with open(self._news_cache(url)) as f:
+                    d = json.load(f)
+                e["source"] = str(d.get("source", ""))[:220]
+                e["titles"] = [str(t)[:220] for t in d.get("titles", [])][:20]
+            except (OSError, ValueError, AttributeError):
+                pass
+            self._news_show(e)
+            self._news_fetch(e)
+
+    def _news_fetch(self, e):
+        if self._dead:
+            return False
+        url = e["item"]["url"]
+
+        def work():
+            GLib.idle_add(self.news_done, e, fetch_news(url))
+        threading.Thread(target=work, daemon=True).start()
+        return False
+
+    def news_done(self, e, res):
+        if self._dead:
+            return False
+        self._gate_done(id(e))
+        if res and res[1]:
+            e["source"], e["titles"] = res
+            try:
+                path = self._news_cache(e["item"]["url"])
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as f:
+                    json.dump({"source": res[0], "titles": res[1]}, f)
+            except OSError:
+                pass
+            self._news_show(e)
+            GLib.timeout_add_seconds(e["item"]["refresh"] * 60,
+                                     self._news_fetch, e)
+        else:                           # offline: keep what is shown
+            GLib.timeout_add_seconds(120, self._news_fetch, e)
+        return False
+
+    def _news_show(self, e):
+        if not e["titles"]:
+            return
+        e["idx"] %= len(e["titles"])
+        e["head"].set_text(e["titles"][e["idx"]])
+        e["src"].set_text(e["source"])
+        e["box"].set_no_show_all(False)
+        e["box"].show_all()
+        if not e["rotating"] and len(e["titles"]) > 1:
+            e["rotating"] = True
+            GLib.timeout_add_seconds(e["item"]["rotate"],
+                                     self._news_rotate, e)
+
+    def _news_rotate(self, e):
+        if self._dead:
+            return False
+        if e["titles"]:
+            e["idx"] = (e["idx"] + 1) % len(e["titles"])
+            e["head"].set_text(e["titles"][e["idx"]])
+        return True
+
+    def weather_refresh(self):
+        for e in self.weather_cards:
+            self._weather_fetch(e)
+        return False
+
+    def _weather_fetch(self, e):
+        city, units = e["item"]["city"].strip(), e["item"]["units"]
+        if city and not self._dead:
+            def work():
+                data, place = fetch_weather(city, units, e["place"])
+                GLib.idle_add(self.weather_done, e, data, place)
+            threading.Thread(target=work, daemon=True).start()
+        return False
+
+    def weather_done(self, e, data, place):
+        if self._dead:
+            return False
+        self._gate_done(id(e))
+        if place:
+            e["place"] = place
+        if data:
+            text, kind = wmo(data["code"])
+            unit = "\u00b0F" if e["item"]["units"] == "f" else "\u00b0C"
+            e["icon"].set_kind(kind, data["day"])
+            e["temp"].set_text("%d%s" % (round(data["temp"]), unit))
+            e["cond"].set_text(text)
+            e["city"].set_text(data["name"])
+            e["card"].set_no_show_all(False)
+            e["card"].show_all()
+            GLib.timeout_add_seconds(1800, self._weather_fetch, e)   # 30 min
+        else:   # offline or unknown city: keep what we had, try again soon
+            GLib.timeout_add_seconds(120, self._weather_fetch, e)
+        return False
+
+    def build_login_page(self):
+        c = self.cfg
+        page = Gtk.Overlay()
+        page.add(Gtk.Box())
+
+        # top panel: the chosen items, left / centre / right
+        panel = Gtk.Box()
+        panel.get_style_context().add_class("gu-panel")
+        self.panel = panel
+        panel.set_valign(Gtk.Align.START)
+        panel.set_halign(Gtk.Align.FILL)
+        self.host_lbl = Gtk.Label(label=self.hostname)
+        self.clock = Gtk.Label()
+        self.clock.get_style_context().add_class("gu-pclock")
+        self.panel_clock_fmt = "%a %d %b  %H:%M"
+        # battery (hidden if the computer has none)
+        self.bat_box = Gtk.Box(spacing=4)
+        self.bat_img = Gtk.Image()
+        self.bat_lbl = Gtk.Label()
+        self.bat_box.pack_start(self.bat_img, False, False, 0)
+        self.bat_box.pack_start(self.bat_lbl, False, False, 0)
+        self.bat_box.set_no_show_all(True)
+        self.layout_btn = Gtk.Button(label="")
+        self.layout_btn.connect("clicked", self.popup, self.build_layout_menu())
+        self.session_btn = Gtk.Button(label="")
+        self.session_btn.connect("clicked", self.popup,
+                                 self.build_session_menu())
+        self.session_lbl = Gtk.Label()      # only one desktop installed:
+        a11y_menu = self.build_a11y_menu()  # a plain name, no menu
+        box_of = {"left": Gtk.Box(spacing=8), "center": Gtk.Box(spacing=8),
+                  "right": Gtk.Box(spacing=8)}
+        box_of["left"].set_margin_start(12)
+        box_of["right"].set_margin_end(10)
+        panel.pack_start(box_of["left"], False, False, 0)
+        panel.pack_end(box_of["right"], False, False, 0)
+        centred = False
+        for i, it in enumerate(self.pitems):
+            w = self.make_panel_part(i, it, a11y_menu)
+            if w is None:
+                continue
+            if it["align"] == "right":      # nearest the edge first
+                box_of["right"].pack_end(w, False, False, 0)
+            else:
+                box_of[it["align"]].pack_start(w, False, False, 0)
+            centred = centred or it["align"] == "center"
+        if centred:
+            panel.set_center_widget(box_of["center"])
+        page.add_overlay(panel)
+
+        # centre block
+        centre = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        centre.set_halign(Gtk.Align.CENTER)
+        centre.set_valign(Gtk.Align.CENTER)
+        self.id_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self.avatar = Avatar(c.get("avatar_size"), c.get("avatar_shape"),
+                             c.get("default_avatar"))
+        self.id_box.pack_start(self.avatar, False, False, 0)
+        self.name_lbl = Gtk.Label()
+        self.name_lbl.get_style_context().add_class("gu-name")
+        self.id_box.pack_start(self.name_lbl, False, False, 0)
+        centre.pack_start(self.id_box, False, False, 0)
+
+        self.entry = Gtk.Entry()
+        self.entry.get_style_context().add_class("gu-entry")
+        self.entry.set_valign(Gtk.Align.CENTER)
+        self.entry.set_width_chars(1)
+        self.entry.set_visibility(False)
+        self.entry.connect("activate", self.on_enter)
+        self.entry.connect("focus-in-event", lambda *a: self.update_caps())
+        self.entry.connect("changed", self.on_entry_changed)
+        holder = Gtk.Overlay()          # buttons sit INSIDE the box,
+        holder.set_halign(Gtk.Align.CENTER)  # so the box stays centred
+        holder.add(self.entry)
+        btns = Gtk.Box(spacing=2)
+        btns.set_halign(Gtk.Align.END)
+        btns.set_valign(Gtk.Align.CENTER)
+        btns.set_margin_end(4)
+        self.eye = Gtk.Button.new_from_icon_name("view-reveal-symbolic",
+                                                 Gtk.IconSize.MENU)
+        self.eye.set_relief(Gtk.ReliefStyle.NONE)
+        self.eye.get_style_context().add_class("gu-eye")
+        self.eye.set_can_focus(False)
+        self.eye.set_tooltip_text("Show / hide password")
+        self.eye.connect("clicked", self.on_eye)
+        go = Gtk.Button.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU)
+        go.get_style_context().add_class("gu-go")
+        go.set_valign(Gtk.Align.CENTER)
+        go.set_can_focus(False)
+        go.connect("clicked", self.on_enter)
+        btns.pack_start(self.eye, False, False, 0)
+        btns.pack_start(go, False, False, 0)
+        holder.add_overlay(btns)
+        centre.pack_start(holder, False, False, 0)
+        self.pw_holder = holder
+
+        self.msg = Gtk.Label()
+        self.msg.set_line_wrap(True)
+        self.msg.set_max_width_chars(40)
+        self.msg.get_style_context().add_class("gu-msg")
+        centre.pack_start(self.msg, False, False, 0)
+        page.add_overlay(centre)
+
+        # bottom-left: the user list (only with 2 or more users) and, always,
+        # the small "User name not listed?" link under it
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.user_list = None
+        if c.get("show_switch_user") and self.users:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            for u in self.users:
+                box.pack_start(self._user_row(u["display"], u["image"], u["name"]),
+                               False, False, 0)
+            listing = box
+            if len(self.users) > 5:
+                sw = Gtk.ScrolledWindow()
+                sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+                sw.set_propagate_natural_height(True)
+                sw.set_max_content_height(int(self.H * 0.5))
+                sw.add(box)
+                listing = sw
+            self.user_list = listing
+            left.pack_start(listing, False, False, 0)
+            if len(self.users) < 2:
+                # one user: no list. It appears only if somebody uses
+                # "User name not listed?" (see select_user)
+                listing.set_no_show_all(True)
+        left.pack_start(self._other_link(), False, False, 0)
+        left.set_halign(Gtk.Align.START)
+        left.set_valign(Gtk.Align.END)
+        left.set_margin_start(24)
+        left.set_margin_bottom(24)
+        page.add_overlay(left)
+        return page
+
+    def make_panel_part(self, i, it, a11y_menu):
+        """The widget for one panel item, or None when this computer has
+        nothing to show for it (one keyboard layout, no battery...)."""
+        kind = it["type"]
+        if kind == "hostname":
+            return self.host_lbl
+        if kind == "clock":
+            self.panel_clock_fmt = it["format"]
+            self.clock.get_style_context().add_class("gu-pi%d" % i)
+            return self.clock
+        if kind == "text":
+            lb = Gtk.Label(label=it["text"])
+            lb.get_style_context().add_class("gu-pi%d" % i)
+            return lb
+        if kind == "layout":
+            return self.layout_btn if len(self.layouts) > 1 else None
+        if kind == "session":
+            if len(self.sessions) > 1:
+                return self.session_btn
+            return self.session_lbl if len(self.sessions) == 1 else None
+        if kind == "battery":
+            return self.bat_box
+        if kind == "wifi":
+            self.wifi_btn = Gtk.Button()
+            self.wifi_btn.set_tooltip_text("Wi-Fi on / off")
+            self.wifi_btn.connect("clicked", self.on_wifi)
+            self.wifi_btn.set_no_show_all(True)
+            return self.wifi_btn
+        if kind == "sound":
+            self.sound_btn = Gtk.Button()
+            self.sound_btn.set_tooltip_text("Sound on / off")
+            self.sound_btn.connect("clicked", self.on_sound)
+            self.sound_btn.set_no_show_all(True)
+            return self.sound_btn
+        if kind == "a11y":
+            b = Gtk.Button.new_from_icon_name(
+                "preferences-desktop-accessibility-symbolic",
+                Gtk.IconSize.MENU)
+            b.set_tooltip_text("Accessibility")
+            b.connect("clicked", self.popup, a11y_menu)
+            return b
+        if kind == "power":
+            b = Gtk.Button.new_from_icon_name("system-shutdown-symbolic",
+                                              Gtk.IconSize.MENU)
+            b.set_tooltip_text("Power")
+            b.connect("clicked", self.popup, self.build_power_menu())
+            return b
+        return None
+
+    def _user_row(self, display, image, name):
+        b = Gtk.Button()
+        b.set_relief(Gtk.ReliefStyle.NONE)
+        b.set_focus_on_click(False)
+        b.set_can_focus(False)
+        b.get_style_context().add_class("gu-user-row")
+        box = Gtk.Box(spacing=12)
+        box.set_halign(Gtk.Align.START)
+        box.set_valign(Gtk.Align.CENTER)
+        size = max(24, max(32, min(140, self.cfg.get("user_row_height"))) - 12)
+        av = Avatar(size, "circle", self.cfg.get("default_avatar"))
+        av.set_user(display, image)
+        box.pack_start(av, False, False, 0)
+        box.pack_start(Gtk.Label(label=display), False, False, 0)
+        b.add(box)
+        b.connect("clicked", lambda _b, n=name: self.select_user(n))
+        self.rows[name] = b
+        return b
+
+    def _other_link(self):
+        """Small, light text link under the user list, always there (for an
+        account that is not listed: asks for the user name by hand)."""
+        b = Gtk.Button(label="User name not listed?")
+        b.set_relief(Gtk.ReliefStyle.NONE)
+        b.set_focus_on_click(False)
+        b.set_can_focus(False)
+        b.set_halign(Gtk.Align.START)
+        b.get_style_context().add_class("gu-other")
+        b.connect("clicked", lambda _b: self.select_user(None))
+        self.rows[None] = b
+        return b
+
+    def popup(self, widget, menu, direction="down"):
+        screen = Gdk.Screen.get_default()
+        top = menu.get_toplevel()
+        if (screen is not None and screen.is_composited() and top is not None
+                and not top.get_realized()):
+            rgba = screen.get_rgba_visual()      # see-through corners
+            if rgba is not None:
+                top.set_visual(rgba)
+        menu.show_all()
+        menu.popup_at_widget(widget, Gdk.Gravity.SOUTH_EAST,
+                             Gdk.Gravity.NORTH_EAST, None)
+
+    # ----- menus -----
+    def layouts_of(self, name):
+        """The layouts that this person has set up (the computer's own when
+        they have none); everything only if none of them can be matched."""
+        t = self.layout_table
+        pairs = t["users"].get(name) or t["system"]
+        mine = common.layout_choice(self.all_layouts, pairs)
+        return mine or list(self.all_layouts)
+
+    def build_layout_menu(self):
+        self.layout_menu = Gtk.Menu()
+        self.fill_layout_menu(self.all_layouts)
+        return self.layout_menu
+
+    def fill_layout_menu(self, layouts):
+        """(Re)build the entries: the list depends on the selected person."""
+        for child in self.layout_menu.get_children():
+            self.layout_menu.remove(child)
+        self.layouts = list(layouts)
+        self.layout_items = {}
+        first = None
+        for obj, name, short, desc in self.layouts:
+            it = Gtk.RadioMenuItem.new_with_label_from_widget(first, desc)
+            first = first or it
+            it.connect("toggled", self.on_layout_toggled, obj, short)
+            self.layout_menu.append(it)
+            self.layout_items[name] = (it, short)
+        self.layout_menu.show_all()
+        self.layout_btn.set_no_show_all(True)
+        self.layout_btn.set_visible(len(self.layouts) > 1)
+
+    def show_layouts_for(self, name):
+        mine = self.layouts_of(name) if name else list(self.all_layouts)
+        if [e[1] for e in mine] != [e[1] for e in self.layouts]:
+            self._starting_layout = True
+            self.fill_layout_menu(mine)
+            self._starting_layout = False
+
+    def on_layout_toggled(self, item, obj, short):
+        if not item.get_active() or getattr(self, "_starting_layout", False):
+            return
+        self.layout_btn.set_label(short.upper())
+        if obj is not None and not self._starting:
+            try:
+                LightDM.set_layout(obj)
+            except Exception as e:
+                print("set_layout error:", e, file=sys.stderr)
+
+    def set_layout_name(self, name):
+        if name in self.layout_items:
+            it, short = self.layout_items[name]
+            it.set_active(True)
+            self.layout_btn.set_label(short.upper())
+
+    def build_session_menu(self):
+        menu = Gtk.Menu()
+        self.sess_items = {}
+        first = None
+        for key, name in self.sessions:
+            it = Gtk.RadioMenuItem.new_with_label_from_widget(first, name)
+            first = first or it
+            it.connect("toggled", self.on_session_toggled, key, name)
+            menu.append(it)
+            self.sess_items[key] = it
+        return menu
+
+    def on_session_toggled(self, item, key, name):
+        if item.get_active():
+            self.session_key = key
+            self.session_btn.set_label(name)
+            self.session_lbl.set_text(name)
+
+    def set_session(self, key):
+        keys = [k for k, _ in self.sessions]
+        if key not in keys and keys:
+            key = keys[0]
+        if key in self.sess_items:
+            self.sess_items[key].set_active(True)
+            self.session_key = key
+            name = dict(self.sessions).get(key, key)
+            self.session_btn.set_label(name)
+            self.session_lbl.set_text(name)
+
+    def build_power_menu(self):
+        menu = Gtk.Menu()
+        acts = [("suspend", "Suspend", "suspend"),
+                ("hibernate", "Hibernate", "hibernate"),
+                ("restart", "Restart", "restart"),
+                ("shutdown", "Shut down", "shutdown")]
+        for key, label, fn in acts:
+            if self.can.get(key):
+                it = Gtk.MenuItem(label=label)
+                it.connect("activate", self.on_power, fn)
+                menu.append(it)
+        return menu
+
+    def on_power(self, item, fn):
+        if DEMO:
+            print("demo: power action", fn)
+            return
+        try:
+            getattr(LightDM, fn)()
+        except GLib.Error as e:
+            self.set_msg(str(e), True)
+
+    def build_a11y_menu(self):
+        menu = Gtk.Menu()
+        self.a11y = {}
+
+        def add(key, label, handler, enabled=True):
+            it = Gtk.CheckMenuItem(label=label)
+            it.set_sensitive(enabled)
+            menu.append(it)
+            self.a11y[key] = (it, handler)
+
+        have_kb = bool(shutil.which("onboard"))
+        add("kb", "On-screen keyboard" + ("" if have_kb else " (not installed)"),
+            self.toggle_keyboard, have_kb)
+        add("hc", "High contrast", self.toggle_contrast)
+        add("big", "Large text", self.toggle_text)
+        add("cur", "Large cursor", self.toggle_cursor)
+        if self.cfg.get("show_screen_reader"):
+            have_orca = bool(shutil.which("orca"))
+            add("sr", "Screen reader (experimental)"
+                + ("" if have_orca else " (not installed)"),
+                self.toggle_reader, have_orca)
+        return menu
+
+    def a11y_defaults(self):
+        c = self.cfg
+        want = {"kb": c.get("default_onscreen_keyboard"),
+                "hc": c.get("default_high_contrast"),
+                "big": c.get("default_large_text"),
+                "cur": c.get("default_large_cursor")}
+        for key, (item, handler) in self.a11y.items():
+            if want.get(key) and item.get_sensitive():
+                item.set_active(True)
+                handler(True)
+            item.connect("toggled", lambda i, h=handler: h(i.get_active()))
+
+    # ---------- accessibility actions ----------
+    def toggle_contrast(self, on):
+        if on and not self.hc_provider:
+            p = Gtk.CssProvider()
+            p.load_from_data(HC_CSS.encode())
+            Gtk.StyleContext.add_provider_for_screen(
+                self.scr, p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3)
+            self.hc_provider = p
+        elif not on and self.hc_provider:
+            Gtk.StyleContext.remove_provider_for_screen(self.scr, self.hc_provider)
+            self.hc_provider = None
+        self.bg.contrast = on
+        self.bg.queue_draw()
+
+    def toggle_text(self, on):
+        scale = self.cfg.get("text_scale") if on else 1.0
+        Gtk.Settings.get_default().set_property(
+            "gtk-xft-dpi", int(96 * 1024 * scale))
+
+    def toggle_cursor(self, on):
+        size = (self.cfg.get("large_cursor_size") if on
+                else max(0, self.cfg.get("cursor_size")))
+        Gtk.Settings.get_default().set_property("gtk-cursor-theme-size", size)
+
+    def toggle_keyboard(self, on):
+        self._toggle_proc("kb", on, ["onboard"])
+
+    def toggle_reader(self, on):
+        self._toggle_proc("sr", on, ["orca"])
+
+    def _toggle_proc(self, key, on, cmd):
+        p = self.procs.pop(key, None)
+        if p and p.poll() is None:
+            p.terminate()
+        if on:
+            try:
+                self.procs[key] = subprocess.Popen(cmd)
+            except Exception as e:
+                self.set_msg("Could not start %s: %s" % (cmd[0], e), True)
+
+    # ---------- lock screen / input ----------
+    def fade_panel_in(self, delay_ms, duration_ms=250):
+        """Panel: opacity 0 during the page animation, then a soft fade-in."""
+        self._panel_gen += 1
+        gen = self._panel_gen
+        self.panel.set_opacity(0.0)
+
+        def begin():
+            if gen != self._panel_gen:
+                return False
+            t0 = time.monotonic()
+
+            def step():
+                if gen != self._panel_gen:
+                    return False
+                k = min(1.0, (time.monotonic() - t0) * 1000.0 / duration_ms)
+                self.panel.set_opacity(k)
+                return k < 1.0
+            GLib.timeout_add(33, step)
+            return False
+        GLib.timeout_add(delay_ms, begin)
+
+    def show_login(self):
+        if self.page == "login":
+            return
+        self.page = "login"
+        self.bg.set_blur(True)
+        self.last_input = time.monotonic()
+        self.stack.set_visible_child_full("login", self.t_in)
+        self.entry.grab_focus()
+        if self.cfg.get("lock_animation") == "none":
+            self.panel.set_opacity(1.0)
+        else:  # panel stays invisible until the page has settled
+            self.fade_panel_in(self.stack.get_transition_duration() + 50)
+
+    def show_lock(self):
+        if self.page == "lock" or not self.lock_on:
+            return
+        self.page = "lock"
+        self.bg.set_blur(False)
+        self._panel_gen += 1
+        self.panel.set_opacity(0.0)
+        self.entry.set_text("")
+        self.stack.set_visible_child_full("lock", self.t_out)
+
+    def on_key(self, widget, event):
+        self.last_input = time.monotonic()
+        if self.page == "lock":
+            self.show_login()
+            return True  # the waking key is not typed into the box
+        return False
+
+    def on_activity(self, widget, event):
+        self.last_input = time.monotonic()
+        return False
+
+    # ---------- battery / Wi-Fi / sound ----------
+    @staticmethod
+    def _reveal(w):
+        w.set_no_show_all(False)
+        w.show_all()
+
+    def update_battery(self):
+        if not self.has_item("battery"):
+            return
+        b = read_battery()
+        if b is None and DEMO:
+            b = (76, "discharging")      # preview only
+        if b is None:
+            self.bat_box.hide()
+            return
+        cap, st = b
+        icon = battery_icon(cap, st)
+        if icon:
+            self.bat_img.set_from_icon_name(icon, Gtk.IconSize.MENU)
+            self.bat_img.show()
+        else:
+            self.bat_img.hide()
+        self.bat_lbl.set_text("%d%%" % cap)
+        self.bat_lbl.show()
+        self.bat_box.set_no_show_all(False)
+        self.bat_box.show()
+        self.bat_box.set_no_show_all(True)
+
+    def refresh_wifi(self):
+        if self.wifi_btn is None:
+            return
+        st = wifi_state()
+        if st is None and DEMO:
+            st = getattr(self, "_demo_wifi", True)
+        if st is None:
+            self.wifi_btn.hide()
+            return
+        self.wifi_on = st
+        img = Gtk.Image.new_from_icon_name(
+            "network-wireless-symbolic" if st
+            else "network-wireless-disabled-symbolic", Gtk.IconSize.MENU)
+        self.wifi_btn.set_image(img)
+        self.wifi_btn.set_tooltip_text("Wi-Fi is %s (click to switch)"
+                                       % ("on" if st else "off"))
+        self._reveal(self.wifi_btn)
+
+    def on_wifi(self, *a):
+        want = "off" if getattr(self, "wifi_on", True) else "on"
+        if DEMO:
+            self._demo_wifi = want == "on"
+            self.refresh_wifi()
+            return
+        run_hw(["wifi", want], lambda out: self.refresh_wifi())
+
+    def refresh_sound(self, out=None):
+        if self.sound_btn is None:
+            return
+        if DEMO and out is None:
+            out = "on" if self.sound_on is None else \
+                ("on" if self.sound_on else "off")
+        if out not in ("on", "off"):
+            self.sound_btn.hide()        # no mixer switch on this machine
+            return
+        self.sound_on = out == "on"
+        if self.sound_initial is None:
+            self.sound_initial = self.sound_on
+        img = Gtk.Image.new_from_icon_name(
+            "audio-volume-high-symbolic" if self.sound_on
+            else "audio-volume-muted-symbolic", Gtk.IconSize.MENU)
+        self.sound_btn.set_image(img)
+        self.sound_btn.set_tooltip_text("Sound is %s (click to switch)"
+                                        % ("on" if self.sound_on else "muted"))
+        self._reveal(self.sound_btn)
+
+    def on_sound(self, *a):
+        want = "off" if self.sound_on else "on"
+        if DEMO:
+            self.sound_on = want == "on"
+            self.refresh_sound("on" if self.sound_on else "off")
+            return
+        run_hw(["sound", want], lambda out: run_hw(["sound", "status"],
+                                                   self.refresh_sound))
+
+    # ---------- small animations (each can be switched off in settings) ----
+    def animate_user_block(self, fn, out_ms=120, in_ms=200):
+        """Avatar + name fade out, change, fade back in."""
+        self._ub_gen += 1
+        gen = self._ub_gen
+        box = self.id_box
+
+        def fade(a, b, ms, then):
+            t0 = time.monotonic()
+
+            def step():
+                if gen != self._ub_gen:
+                    return False
+                k = min(1.0, (time.monotonic() - t0) * 1000.0 / ms)
+                box.set_opacity(a + (b - a) * k)
+                if k >= 1.0:
+                    then()
+                    return False
+                return True
+            GLib.timeout_add(33, step)
+
+        def after_out():
+            fn()
+            fade(0.0, 1.0, in_ms, lambda: None)
+        fade(box.get_opacity(), 0.0, out_ms, after_out)
+
+    def fade_out(self, done, ms=450):
+        """Screen fades to black, then done() is called."""
+        self.curtain.set_no_show_all(False)
+        self.curtain.show()
+        t0 = time.monotonic()
+
+        def step():
+            k = min(1.0, (time.monotonic() - t0) * 1000.0 / ms)
+            self.curtain.set_alpha(k * k * (3 - 2 * k))     # eased
+            if k >= 1.0:
+                done()
+                return False
+            return True
+        GLib.timeout_add(33, step)
+
+    def clear_curtain(self):
+        self.curtain.stop_spin()
+        self.curtain.set_alpha(0.0)
+        self.curtain.hide()
+        self.pw_holder.set_opacity(1.0)
+
+    # ---------- per-user background ----------
+    def user_background(self, name):
+        """(paths, fit, interval): the user's own choice, else the system
+        background set in the settings."""
+        own = load_user_bg(name) if name else None
+        if own:
+            return own
+        g = self.cfg.get("background")
+        return ([g] if g and trusted_file(g) else [], "fill", 0)
+
+    def apply_background(self, name):
+        key = name or ""
+        if key == self._bg_user:        # e.g. after a wrong password
+            return
+        self._bg_user = key
+        paths, fit, interval = self.user_background(name)
+        self.bg.set_images(paths, fit, interval)
+
+    # ---------- clock / messages / caps lock ----------
+    def tick(self):
+        if self._dead:
+            return False
+        c = self.cfg
+        self.clock.set_text(safe_time(self.panel_clock_fmt, "%H:%M"))
+        for f in self.timed:
+            f()
+        if self._ticks % 30 == 0:
+            self.update_battery()
+            self.update_vstatus()
+        if (not DEMO and self.sound_btn is not None and self._ticks % 10 == 5):
+            # show what the mixer says NOW (the system restores its saved
+            # sound state while the login screen is already starting)
+            run_hw(["sound", "status"], self.refresh_sound)
+        self._ticks += 1
+        idle = c.get("idle_return_seconds")
+        if (self.lock_on and idle > 0 and self.page == "login"
+                and time.monotonic() - self.last_input > idle):
+            self.show_lock()
+        return True
+
+    def default_hint(self):
+        return "Locked" if self.locked else "Enter your password"
+
+    def set_msg(self, text, error=False):
+        """A message under the password box; with no text it shows the
+        standing hint: 'Locked' on a locked screen, else what to enter."""
+        ctx = self.msg.get_style_context()
+        ctx.remove_class("gu-error")
+        if error:
+            ctx.add_class("gu-error")
+        self._msg_custom = bool(text)
+        self.msg.set_text(text or self.default_hint())
+
+    def update_caps(self):
+        on = self.keymap.get_caps_lock_state()
+        pos = Gtk.EntryIconPosition.PRIMARY
+        self.entry.set_icon_from_icon_name(
+            pos, "dialog-warning-symbolic" if on else None)
+        self.entry.set_icon_tooltip_text(pos, "Caps Lock is on" if on else None)
+        if on and not self.msg.get_text():
+            self.set_msg("Caps Lock is on")
+        elif not on and self.msg.get_text() == "Caps Lock is on":
+            self.set_msg("")
+
+    def apply_visibility(self):
+        self.entry.set_visibility(self.reveal or not self.secret)
+        self.eye.set_visible(self.secret)
+        self.eye.set_image(Gtk.Image.new_from_icon_name(
+            "view-conceal-symbolic" if self.reveal else "view-reveal-symbolic",
+            Gtk.IconSize.MENU))
+
+    def on_eye(self, *args):
+        self.reveal = not self.reveal
+        self.apply_visibility()
+        self.entry.grab_focus()
+
+    # ---------- login logic ----------
+    def start(self):
+        if not DEMO:
+            self.greeter.connect_to_daemon_sync()
+            try:
+                self.locked = bool(self.greeter.get_lock_hint())
+            except Exception:
+                self.locked = False
+        else:
+            self.locked = bool(self.cfg.get("demo_locked"))
+        self._pwlen_load()
+        names = [u["name"] for u in self.users]
+        first = None
+        hint = None if DEMO else self.greeter.get_select_user_hint()
+        for cand in (hint, self.load_last()):
+            if cand in names:
+                first = cand
+                break
+        if first is None and names:
+            first = names[0]
+        cur = self.layouts[0][1] if (DEMO and self.layouts) else None
+        if not DEMO:
+            try:
+                cur = LightDM.get_layout().get_name()
+            except Exception:
+                pass
+        if cur:
+            self.set_layout_name(cur)
+        self._starting = False
+        self.update_battery()
+        self.update_vstatus()
+        self.refresh_wifi()
+        if self.sound_btn is not None:
+            if DEMO:
+                self.refresh_sound()
+            else:
+                run_hw(["sound", "status"], self.refresh_sound)
+        self.weather_refresh()
+        self.news_start()
+        self.select_user(first)
+        self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
+        self.stack.set_visible_child_name("lock" if self.lock_on else "login")
+        self.page = "lock" if self.lock_on else "login"
+        self.panel.set_opacity(0.0 if self.lock_on else 1.0)
+        self.bg.set_blur(self.page == "login", animate=False)
+        self.gate_begin()
+        if not getattr(self, "_no_present", False):
+            self.present()
+
+    # ---------- start-up gate: nothing is shown half-loaded ----------
+    GATE_LIMIT = 1.2        # seconds the start waits for weather / news
+
+    def gate_begin(self):
+        """The screen stays black until the picture, the clock and the other
+        items are ready, so nothing jumps around; weather and fresh news get
+        a short time to arrive too. Then everything fades in."""
+        if not self._gate:
+            return
+        self._gate_t0 = time.monotonic()
+        try:        # decode and scale the picture now, while nothing is seen
+            if self.bg.cur_pb is not None:
+                self.bg._prepared(self.W, self.H, False)
+        except Exception:
+            traceback.print_exc()
+        for e in self.weather_cards:
+            if e["item"]["city"].strip():
+                self._waiting.add(id(e))
+        for e in self.news_items:
+            if e["item"]["url"] and not e["titles"]:
+                self._waiting.add(id(e))
+        GLib.timeout_add(50, self._gate_check)
+        GLib.timeout_add(4000, self._gate_open)      # fail-safe
+
+    def _gate_done(self, key):
+        self._waiting.discard(key)
+
+    def _gate_check(self):
+        if self._dead or not self._gate:
+            return False
+        if (not self._waiting
+                or time.monotonic() - self._gate_t0 >= self.GATE_LIMIT):
+            self._gate_open()
+            return False
+        return True
+
+    def _gate_open(self):
+        if not self._gate or self._dead:
+            return False
+        self._gate = False
+        self.canvas.relayout()          # every item is placed before it shows
+        if self.cfg.get("anim_boot_fade"):
+            self.fade_in(350)
+        else:
+            self.clear_curtain()
+        return False
+
+    def fade_in(self, ms=350):
+        t0 = time.monotonic()
+
+        def step():
+            if self._dead:
+                return False
+            k = min(1.0, (time.monotonic() - t0) * 1000.0 / ms)
+            self.curtain.set_alpha(1.0 - k)
+            if k >= 1.0:
+                self.curtain.hide()
+                return False
+            return True
+        GLib.timeout_add(33, step)
+
+    def select_user(self, name):
+        user = next((u for u in self.users if u["name"] == name), None)
+
+        def show_id():
+            if user:
+                self.avatar.set_user(user["display"], user["image"])
+                self.name_lbl.set_text(user["display"])
+            else:
+                self.avatar.set_user("?", None)
+                self.name_lbl.set_text("Other user")
+        if (self.cfg.get("anim_user_switch") and self._shown_once
+                and self.page == "login" and name != self.cur_user):
+            self.animate_user_block(show_id)
+        else:
+            show_id()
+        self._shown_once = True
+        if user:
+            default = None if DEMO else self.greeter.get_default_session_hint()
+            self.set_session(user["session"] or default)
+            self.show_layouts_for(name)
+            if user.get("layout") in self.layout_items:
+                self.set_layout_name(user["layout"])
+            elif self.layouts:
+                self.set_layout_name(self.layouts[0][1])
+        else:
+            self.show_layouts_for(None)
+            if self.session_key is None:
+                self.set_session(None if DEMO
+                                 else self.greeter.get_default_session_hint())
+        self.cur_user, self.manual = name, user is None
+        self._manual_stage = 0
+        self._secret_count = 0
+        self._typed_len = 0
+        if (user is None and self.user_list is not None
+                and not self.user_list.get_visible()):
+            # only one user was found, so the list was hidden; someone else
+            # is logging in, so show the user that was found
+            self.user_list.set_no_show_all(False)
+            self.user_list.show_all()
+        for key, btn in self.rows.items():
+            ctx = btn.get_style_context()
+            if key == name:
+                ctx.add_class("gu-active")
+            else:
+                ctx.remove_class("gu-active")
+        self.apply_tint(user)
+        self.apply_background(name if user else None)
+        self.reveal = False
+        self.entry.set_text("")
+        self.set_msg("")
+        if DEMO:
+            self.entry.set_placeholder_text(
+                "Username" if self.manual else "Password (demo)")
+            self.entry.set_sensitive(True)
+            self.secret = not self.manual
+            if self.manual:
+                self.set_msg(self.NAME_HINT)
+            self.apply_visibility()
+            self.entry.grab_focus()
+            self.prompt_pending = True
+            return
+        try:
+            if self.greeter.get_in_authentication():
+                self.greeter.cancel_authentication()
+        except GLib.Error:
+            pass
+        self.prompt_pending = False
+        self.greeter.authenticate(name)
+
+    def on_prompt(self, greeter, text, ptype):
+        self.secret = ptype == LightDM.PromptType.SECRET
+        self.apply_visibility()
+        label = text.strip().rstrip(":").strip() or "Password"
+        if (self.manual and self._manual_stage == 0
+                and ptype == LightDM.PromptType.QUESTION):
+            label = "Username"          # PAM often says just "login:"
+            if not self._msg_custom:     # say what to type
+                self.set_msg(self.NAME_HINT)
+        elif self._msg_custom and self.msg.get_text() == self.NAME_HINT:
+            self.set_msg("")
+        self.entry.set_placeholder_text(label)
+        self.entry.set_sensitive(True)
+        self.entry.set_text("")
+        if self.page == "login":
+            self.entry.grab_focus()
+        self.prompt_pending = True
+
+    def on_message(self, greeter, text, mtype):
+        self.set_msg(text, mtype == LightDM.MessageType.ERROR)
+
+    # ---------- auto-send at the learned password length ----------
+    def _pwlen_path(self):
+        return os.path.expanduser("~/.cache/gdm-ui-greeter/pwlen%s.json"
+                                  % ("-demo" if DEMO else ""))
+
+    def _pwlen_load(self):
+        try:
+            with open(self._pwlen_path()) as f:
+                d = json.load(f)
+            self._pwlen = {str(k): {"len": int(v["len"]),
+                                    "fails": int(v.get("fails", 0))}
+                           for k, v in d.items() if int(v["len"]) > 0}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            self._pwlen = {}
+
+    def _pwlen_save(self):
+        try:
+            path = self._pwlen_path()
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                json.dump(self._pwlen, f)
+        except OSError:
+            pass
+
+    def _learn_length(self, who):
+        """After a good login: remember how long this password was."""
+        if who and self._secret_count == 1 and self._typed_len > 0:
+            self._pwlen[who] = {"len": self._typed_len, "fails": 0}
+            self._pwlen_save()
+
+    def _length_failed(self, who):
+        """A wrong password that was sent by itself twice in a row: forget
+        the length, so a changed password can never get stuck."""
+        if self._auto_sent and who in self._pwlen:
+            self._pwlen[who]["fails"] += 1
+            if self._pwlen[who]["fails"] >= 2:
+                del self._pwlen[who]
+            self._pwlen_save()
+        self._auto_sent = False
+
+    def on_entry_changed(self, entry):
+        if (not self.cfg.get("auto_send") or not self.prompt_pending
+                or not self.secret or self._auto_busy):
+            return
+        if self.manual and self._manual_stage == 0:
+            return                       # typing a user name
+        who = self.cur_user if not self.manual else self._manual_name
+        rec = self._pwlen.get(who)
+        if rec and len(entry.get_text()) == rec["len"]:
+            self._auto_busy = True
+            GLib.timeout_add(150, self._auto_go, rec["len"])
+
+    def _auto_go(self, length):
+        self._auto_busy = False
+        if (self.prompt_pending and not self._dead
+                and len(self.entry.get_text()) == length):
+            self._auto_sent = True
+            self.on_enter()
+        return False
+
+    def on_enter(self, *args):
+        if not self.prompt_pending:
+            return
+        text = self.entry.get_text()
+        self.prompt_pending = False
+        if self.manual and self._manual_stage == 0:
+            typed = text.strip()
+            self._manual_stage = 1       # next prompt is the password
+            self._manual_name = typed
+            if self._msg_custom and self.msg.get_text() == self.NAME_HINT:
+                self.set_msg("")
+            self.name_lbl.set_text(typed or "Other user")
+            self.avatar.set_user(typed or "?", None)
+            self.apply_background(typed or None)
+            if DEMO:
+                self.entry.set_text("")
+                self.entry.set_placeholder_text("Password (demo)")
+                self.secret = True
+                self.apply_visibility()
+                self.prompt_pending = True
+                return
+        if self.secret:
+            self._typed_len = len(text)
+            self._secret_count += 1
+        if DEMO:
+            self.entry.set_text("")
+            who = self.cur_user if not self.manual else self._manual_name
+            if text == "demo":
+                self._learn_length(who)
+                self._auto_sent = False
+
+                def back():
+                    self.clear_curtain()
+                    self.set_msg("")
+                    self.prompt_pending = True
+                    return False
+                self.begin_handover(lambda: GLib.timeout_add(1200, back))
+                return
+            self._length_failed(who)
+            if self.manual:              # like the real thing: start over
+                self.select_user(None)
+            self.set_msg("Demo: wrong password (it is 'demo').", True)
+            self.prompt_pending = True
+            return
+        self.entry.set_sensitive(False)
+        self.greeter.respond(text)
+
+    def on_auth_complete(self, greeter):
+        self.entry.set_text("")
+        if greeter.get_is_authenticated():
+            who = self.cur_user
+            if self.manual:              # not in the list: remember them
+                try:
+                    who = greeter.get_authentication_user() or self._manual_name
+                except Exception:
+                    who = self._manual_name
+                if who:
+                    self.remember_user(who)
+            self.save_last(who)
+            self._learn_length(who)
+            self._auto_sent = False
+            self.begin_handover(self.start_session)
+        else:
+            who = self.cur_user if not self.manual else self._manual_name
+            self._length_failed(who)
+            self.select_user(self.cur_user)
+            self.set_msg("Login failed. Please try again.", True)
+
+    def begin_handover(self, done):
+        """The password is right: the box fades away while the loading
+        animation fades in at the exact middle of where the box was; it
+        shows for the chosen delay; the screen fades out; then done()."""
+        c = self.cfg
+        self.msg.set_text("")
+        spin = c.get("anim_spinner")
+        if spin:
+            def where():
+                try:
+                    return self.pw_holder.translate_coordinates(
+                        self.curtain,
+                        self.pw_holder.get_allocated_width() // 2,
+                        self.pw_holder.get_allocated_height() // 2)
+                except Exception:
+                    return (self.W // 2, self.H // 2)
+            col = self.name_lbl.get_style_context().get_color(
+                Gtk.StateFlags.NORMAL)
+            style = c.get("anim_style")
+            custom = (load_custom_animation(c.get("anim_custom"))
+                      if style == "custom" else None)
+            self.curtain.set_spin_alpha(0.0)
+            self.curtain.set_no_show_all(False)
+            self.curtain.show()
+            self.curtain.start_spin(where, (col.red, col.green, col.blue),
+                                    style, custom, c.get("anim_size"))
+        fade = c.get("anim_login_fade")
+
+        def finish():
+            if not (spin or fade):
+                done()
+                return False
+            if fade:
+                self.fade_out(done, max(100, c.get("login_fade_time")))
+            else:
+                done()
+            return False
+
+        def after_swap():
+            delay = c.get("login_fade_delay") if (spin or fade) else 0
+            GLib.timeout_add(max(1, delay), finish)
+            return False
+        t0 = time.monotonic()
+        ms = 280.0
+
+        def step():
+            k = min(1.0, (time.monotonic() - t0) * 1000.0 / ms)
+            k = k * k * (3 - 2 * k)                  # smooth in and out
+            self.pw_holder.set_opacity(1.0 - k)
+            if spin:
+                self.curtain.set_spin_alpha(k)
+            if k >= 1.0:
+                after_swap()
+                return False
+            return True
+        GLib.timeout_add(33, step)
+
+    def reset_pointer(self):
+        """Leave a normal arrow on the root window for the session. Removing
+        the shape would give the X server's own cross. The session then sets
+        the person's own cursor theme and size (gdm-ui-greeter-session-
+        cursor, started with the session)."""
+        if DEMO:
+            return
+        self.set_pointer()
+
+    def start_session(self):
+        self.reset_pointer()
+        try:
+            ok = self.greeter.start_session_sync(self.session_key)
+            if ok:
+                stop_compositor()       # the desktop brings its own
+        except GLib.Error as e:
+            self.set_msg("Could not start session: %s" % e.message, True)
+            ok = False
+        if not ok:
+            self.set_pointer()
+            self.clear_curtain()
+            self.select_user(self.cur_user)
+
+    # ---------- remember last user ----------
+    def _last_path(self):
+        return os.path.expanduser("~/.cache/gdm-ui-greeter/last-user")
+
+    def load_last(self):
+        try:
+            with open(self._last_path()) as f:
+                return f.read().strip()
+        except Exception:
+            return None
+
+    def save_last(self, name=None):
+        try:
+            os.makedirs(os.path.dirname(self._last_path()), exist_ok=True)
+            with open(self._last_path(), "w") as f:
+                f.write((name if name is not None else self.cur_user) or "")
+        except Exception:
+            pass
+
+
+class LiveController:
+    """Preview that follows the settings as they change: when the config
+    file changes, the contents of the same window are built again (no new
+    window, so it never jumps to the front or takes the keyboard focus).
+    Closing the window - cross button, Alt+F4 - ends the preview for good,
+    like the Close window button in the settings."""
+
+    def __init__(self):
+        self.win = None
+        self.mtime = None
+        self.closing = False
+        self.reload()
+        GLib.timeout_add(300, self.poll)
+
+    def poll(self):
+        if self.closing:
+            return False
+        try:
+            m = os.stat(CONF).st_mtime_ns
+        except OSError:
+            return True
+        if m != self.mtime:
+            self.reload()
+        return True
+
+    def quit(self, *a):
+        """The person closed the preview: stop following, leave."""
+        if not self.closing:
+            self.closing = True
+            Gtk.main_quit()
+        return False
+
+    def welcome(self):
+        """SIGUSR2 from the settings program: back to the welcome screen."""
+        if self.win is not None and not self.closing:
+            self.win.show_lock()
+        return True
+
+    def reload(self):
+        if self.closing:
+            return
+        try:
+            self.mtime = os.stat(CONF).st_mtime_ns
+        except OSError:
+            pass
+        if self.win is not None:       # the same window, built again inside
+            try:
+                self.win.rebuild()
+            except Exception:
+                traceback.print_exc()  # keep what is showing
+            return
+        try:
+            new = Greeter(gate=True)
+        except Exception:
+            traceback.print_exc()
+            return
+        self.win = new
+        new.connect("delete-event", self.quit)
+        new.connect("destroy", lambda w: self.quit())
+        new.show_all()
+        new.start()
+
+
+atexit.register(lambda: stop_compositor())
+COMP = None          # the compositor started for the login screen
+
+
+def comp_log_path():
+    return os.path.expanduser("~/.cache/gdm-ui-greeter/compositor.log")
+
+
+def start_compositor(enabled):
+    """The login screen's X server has no compositor, so a menu cannot be
+    see-through at its rounded corners and shows them black. A light one
+    (picom, else xcompmgr) fixes this: GTK then draws menus exactly as the
+    installed theme says. It is stopped before the desktop session starts,
+    which brings its own. What happened is written to the greeter log and to
+    ~/.cache/gdm-ui-greeter/compositor.log of the login-screen user."""
+    global COMP
+    screen = Gdk.Screen.get_default()
+
+    def note(text):
+        print("gdm-ui-greeter compositor:", text, file=sys.stderr)
+    if DEMO or screen is None:
+        return
+    if not enabled:
+        note("switched off in the settings")
+        return
+    if screen.is_composited():
+        note("the screen is composited already")
+        return
+    exe = shutil.which("picom")
+    args = [exe, "--config", "/dev/null", "--backend", "xrender"] if exe \
+        else [shutil.which("xcompmgr")]
+    if args[0] is None:
+        note("neither picom nor xcompmgr is installed")
+        return
+
+    def die_with_me():          # never outlive the login screen
+        try:
+            import ctypes
+            ctypes.CDLL("libc.so.6").prctl(1, int(signal.SIGTERM))
+        except Exception:
+            pass
+    try:
+        os.makedirs(os.path.dirname(comp_log_path()), exist_ok=True)
+        out = open(comp_log_path(), "w")
+    except OSError:
+        out = subprocess.DEVNULL
+    try:
+        COMP = subprocess.Popen(args, stdin=subprocess.DEVNULL,
+                                stdout=out, stderr=out,
+                                preexec_fn=die_with_me)
+    except OSError as e:
+        COMP = None
+        note("could not start %s: %s" % (args[0], e))
+        return
+    end = time.monotonic() + 3.0          # wait until it has taken over
+    while time.monotonic() < end and not screen.is_composited():
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        code = COMP.poll()
+        if code is not None:              # it did not start: carry on
+            note("%s stopped at once (exit %s), see %s"
+                 % (args[0], code, comp_log_path()))
+            COMP = None
+            return
+        time.sleep(0.03)
+    note("%s started; screen composited: %s"
+         % (args[0], screen.is_composited()))
+
+
+def stop_compositor():
+    global COMP
+    if COMP is not None:
+        try:
+            COMP.terminate()
+            COMP.wait(2)
+        except Exception:
+            try:
+                COMP.kill()
+            except Exception:
+                pass
+        COMP = None
+
+
+def main():
+    if LIVE:
+        ctl = LiveController()
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, ctl.quit)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2,
+                             ctl.welcome)
+        Gtk.main()
+        os._exit(0)          # a closed preview is gone, whatever is running
+    try:
+        start_compositor(Cfg(CONF).get("compositor"))
+        win = Greeter()
+        win.connect("destroy", Gtk.main_quit)
+        win.show_all()
+        win.start()
+    except Exception:
+        traceback.print_exc()
+        fb = shutil.which("lightdm-gtk-greeter")
+        if not DEMO and fb:
+            print("gdm-ui-greeter failed: falling back to lightdm-gtk-greeter",
+                  file=sys.stderr)
+            os.execv(fb, [fb])
+        sys.exit(1)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, Gtk.main_quit)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

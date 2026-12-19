@@ -1,0 +1,7 @@
+#!/bin/sh
+# Goes back to LightDM's default greeter (this greeter stays installed).
+[ "$(id -u)" = 0 ] || { echo "Run with: sudo gdm-ui-greeter-restore"; exit 1; }
+rm -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf
+echo "Restored LightDM's default greeter."
+echo "REBOOT for it to take effect (logging out is not enough: LightDM reads"
+echo "its settings only when it starts)."

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+case "$1" in
+remove|deconfigure)
+    # never leave LightDM pointing at a greeter that is about to disappear
+    if [ -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf ]; then
+        rm -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf
+        echo "LightDM's default greeter has been restored."
+        echo "Restart the computer before you log out: LightDM still"
+        echo "remembers the old greeter until it starts again."
+    fi
+    ;;
+esac
+exit 0

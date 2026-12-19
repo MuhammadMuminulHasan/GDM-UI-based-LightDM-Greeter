@@ -1,0 +1,45 @@
+#!/bin/sh
+# Started by the desktop session (autostart). Hands the root-window pointer
+# over from the login screen to THIS person's own cursor settings, and follows
+# later changes made in XFCE. What it did is logged in
+# ~/.cache/gdm-ui-greeter/session-cursor.log
+LIB=/usr/lib/gdm-ui-greeter
+LOG="${XDG_CACHE_HOME:-$HOME/.cache}/gdm-ui-greeter/session-cursor.log"
+mkdir -p "$(dirname "$LOG")" 2>/dev/null
+echo "$(date '+%F %T') start (DISPLAY=$DISPLAY)" > "$LOG"
+
+fallback() {         # xsetroot, with the theme and size read from settings
+    command -v xsetroot >/dev/null 2>&1 || return 1
+    theme=""; size=""
+    if command -v xfconf-query >/dev/null 2>&1; then
+        theme=$(xfconf-query -c xsettings -p /Gtk/CursorThemeName 2>/dev/null)
+        size=$(xfconf-query -c xsettings -p /Gtk/CursorThemeSize 2>/dev/null)
+    fi
+    (
+        [ -n "$theme" ] && export XCURSOR_THEME="$theme"
+        [ "${size:-0}" -gt 0 ] 2>/dev/null && export XCURSOR_SIZE="$size"
+        xsetroot -cursor_name left_ptr
+    )
+    echo "xsetroot fallback: theme=$theme size=$size" >> "$LOG"
+}
+
+apply() {
+    out=$("$LIB/gdm-ui-greeter-session-cursor.py" 2>&1)
+    echo "$(date '+%T') $out" >> "$LOG"
+    case $out in "root pointer set"*) ;; *) fallback ;; esac
+}
+
+# wait (up to 20 s) for the settings daemon: it publishes the cursor size
+n=0
+while ! pgrep -u "$(id -u)" -x xfsettingsd >/dev/null 2>&1 && [ $n -lt 40 ]; do
+    sleep 0.5; n=$((n + 1))
+done
+sleep 1
+apply
+sleep 4          # once more, in case the settings arrived a little late
+apply
+if command -v xfconf-query >/dev/null 2>&1; then
+    xfconf-query -c xsettings -m 2>/dev/null | while read -r line; do
+        case $line in *CursorTheme*) sleep 1; apply ;; esac
+    done
+fi

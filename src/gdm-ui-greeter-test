@@ -1,0 +1,56 @@
+#!/bin/sh
+# Try the login screen without activating it. No sudo needed.
+#   gdm-ui-greeter-test --demo       preview in a normal window, fake data
+#                                    (password: demo)
+#   gdm-ui-greeter-test              real test, FULL SCREEN, inside Xephyr;
+#                                    log in with your REAL password, nothing
+#                                    is changed. Uses the saved settings.
+#   gdm-ui-greeter-test --windowed   the same, in a normal window
+if [ "$1" = "--demo" ]; then exec /usr/bin/gdm-ui-greeter "$@"; fi
+REAL=$(command -v Xephyr 2>/dev/null)
+[ -n "$REAL" ] || {
+  echo "The real test needs Xephyr:  sudo apt install xserver-xephyr"; exit 1; }
+TMP=$(mktemp /tmp/gdm-ui-greeter-test-XXXX.conf)
+BIN=""
+LPID=""
+cleanup() {
+  trap - EXIT INT TERM
+  if [ -n "$LPID" ] && kill -0 "$LPID" 2>/dev/null; then
+    kill -TERM "$LPID" 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+      kill -0 "$LPID" 2>/dev/null || break
+      sleep 0.2
+    done
+    kill -KILL "$LPID" 2>/dev/null
+  fi
+  rm -f "$TMP"; [ -n "$BIN" ] && rm -rf "$BIN"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+printf '[LightDM]\n[Seat:*]\ngreeter-session=gdm-ui-greeter\n' > "$TMP"
+if [ "$1" != "--windowed" ]; then
+  # LightDM starts "Xephyr" from the PATH: put a tiny wrapper first that adds
+  # -fullscreen (LightDM's test mode itself always opens a small window).
+  BIN=$(mktemp -d /tmp/gdm-ui-greeter-xbin-XXXX)
+  printf '#!/bin/sh\nexec "%s" "$@" -fullscreen\n' "$REAL" > "$BIN/Xephyr"
+  chmod 755 "$BIN/Xephyr"
+  PATH="$BIN:$PATH"; export PATH
+  echo "Full screen test. To leave it: press Ctrl+Shift (releases the"
+  echo "keyboard and mouse), then Alt+F4. Or press Ctrl+C in this terminal."
+fi
+echo "Test mode: log in with YOUR real password; nothing is changed."
+/usr/sbin/lightdm --test-mode --debug -c "$TMP" &
+LPID=$!
+# LightDM thinks a closed test window is a crashed X server and starts a new
+# one (a second Alt+F4 then stops it, if it comes fast). So watch the test
+# window ourselves: when it is closed, stop LightDM too - one Alt+F4 is enough.
+XPID=""
+while kill -0 "$LPID" 2>/dev/null; do
+  if [ -z "$XPID" ]; then
+    XPID=$(pgrep -P "$LPID" -x Xephyr 2>/dev/null | head -n 1)
+  elif ! kill -0 "$XPID" 2>/dev/null; then
+    echo "Test window closed."
+    break
+  fi
+  sleep 0.2
+done

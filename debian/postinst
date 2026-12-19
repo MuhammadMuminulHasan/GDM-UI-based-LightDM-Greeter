@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+case "$1" in
+configure)
+    # $2 is empty on a first install, the old version on an upgrade
+    if [ -n "$2" ]; then
+        /usr/lib/gdm-ui-greeter/gdm-ui-greeter-setup upgrade
+    else
+        /usr/lib/gdm-ui-greeter/gdm-ui-greeter-setup
+    fi
+    ;;
+esac
+exit 0

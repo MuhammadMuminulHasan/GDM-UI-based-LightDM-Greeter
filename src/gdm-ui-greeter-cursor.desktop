@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Session pointer (GDM-UI greeter)
+Comment=Applies your own cursor theme and size to the desktop background and panels
+Exec=/usr/lib/gdm-ui-greeter/gdm-ui-greeter-session-cursor
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

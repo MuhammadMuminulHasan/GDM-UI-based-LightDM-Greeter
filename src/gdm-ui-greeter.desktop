@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=GDM-UI-based LightDM Greeter
+Comment=LightDM greeter with a GDM-style look, light on resources
+Exec=/usr/bin/gdm-ui-greeter
+Type=Application

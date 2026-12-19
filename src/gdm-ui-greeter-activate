@@ -1,0 +1,22 @@
+#!/bin/sh
+# Makes the GDM-UI-based LightDM Greeter the login screen, replacing
+# LightDM's default greeter, from the next time the login screen starts.
+set -e
+[ "$(id -u)" = 0 ] || { echo "Run with: sudo gdm-ui-greeter-activate"; exit 1; }
+[ -f /usr/share/xgreeters/gdm-ui-greeter.desktop ] || { echo "The greeter is not installed."; exit 1; }
+mkdir -p /etc/lightdm/lightdm.conf.d
+printf '[Seat:*]\ngreeter-session=gdm-ui-greeter\n' \
+  > /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf
+if grep -qs '^ *greeter-session' /etc/lightdm/lightdm.conf; then
+  echo "WARNING: /etc/lightdm/lightdm.conf sets greeter-session and overrides this."
+  echo "Edit that line to: greeter-session=gdm-ui-greeter"
+fi
+echo "Activated. Now REBOOT to see it."
+echo "(Logging out or locking the screen is not enough: LightDM reads its"
+echo "settings only when it starts.)"
+if command -v lightdm >/dev/null 2>&1; then
+  USED=$(lightdm --show-config 2>/dev/null | grep -i 'greeter-session' | head -3)
+  [ -n "$USED" ] && { echo; echo "LightDM will use:"; echo "$USED"; }
+fi
+echo
+echo "If the screen ever breaks: Ctrl+Alt+F2, log in, run: sudo gdm-ui-greeter-restore"

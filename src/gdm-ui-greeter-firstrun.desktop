@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=GDM-UI Greeter first-run setup
+Comment=Opens the Activate & test tab once, for administrators
+Exec=gdm-ui-greeter-settings --first-run
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

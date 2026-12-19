@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Run through pkexec by gdm-ui-greeter-settings.
+
+Validates a settings file and installs it as /etc/lightdm/gdm-ui-greeter.conf.
+Only known keys are kept. A background image is read as the calling user
+and copied to /usr/share/gdm-ui-greeter so the 'lightdm' user can read it.
+"""
+import configparser
+import json
+import os
+import pwd
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gdmuicommon as common  # noqa: E402
+
+CONF = "/etc/lightdm/gdm-ui-greeter.conf"
+BGDIR = "/usr/share/gdm-ui-greeter"
+ALLOWED = {
+    "mode",
+    "gtk_theme",
+    "icon_theme",
+    "cursor_theme",
+    "font",
+    "clock_font",
+    "avatar_size",
+    "avatar_shape",
+    "default_avatar",
+    "background",
+    "blur",
+    "dim",
+    "user_tint",
+    "tint_strength",
+    "entry_width",
+    "entry_height",
+    "entry_radius",
+    "entry_opacity",
+    "lock_screen",
+    "lock_animation",
+    "anim_user_switch",
+    "anim_login_fade",
+    "anim_spinner",
+    "anim_style",
+    "anim_size",
+    "anim_custom",
+    "login_fade_delay",
+    "login_fade_time",
+    "anim_boot_fade",
+    "compositor",
+    "auto_send",
+    "cursor_size",
+    "lock_time_format",
+    "lock_date_format",
+    "clock_font_size",
+    "date_font_size",
+    "idle_return_seconds",
+    "panel_opacity",
+    "panel_height",
+    "show_hostname",
+    "show_clock",
+    "clock_format",
+    "show_layout",
+    "show_session",
+    "hidden_sessions",
+    "show_battery",
+    "show_wifi_toggle",
+    "show_sound_toggle",
+    "show_power",
+    "show_switch_user",
+    "user_row_height",
+    "user_row_width",
+    "show_a11y_menu",
+    "show_screen_reader",
+    "default_onscreen_keyboard",
+    "default_high_contrast",
+    "default_large_text",
+    "default_large_cursor",
+    "text_scale",
+    "large_cursor_size",
+    "weather_enabled",
+    "welcome_items",
+    "panel_items",
+    "bright_font",
+    "bright_color",
+    "bright_size",
+    "dim_font",
+    "dim_color",
+    "dim_size",
+    "pal_enabled",
+    "pal_panel",
+    "pal_primary",
+    "pal_dim",
+    "pal_entry",
+    "pal_items",
+    "pal_min_contrast",
+    "pal_tint",
+    "pal_vivid",
+    "pal_dim_amount",
+    "pal_dim_min_contrast",
+    "pal_auto_dim",
+    "pal_fade_ms",
+    "pal_color1",
+    "pal_color2",
+    "pal_color3",
+    "user_row_radius",
+    "weather_city",
+    "weather_units",
+    "weather_position",
+}
+ENUMS = {   # key: (allowed values, fallback)
+    "weather_units": (("c", "f"), "c"),
+    "weather_position": (("left", "center", "right"), "right"),
+    "lock_animation": (("slide", "slide_down", "slide_left", "slide_right",
+                        "cover_up", "cover_down", "cover_left", "cover_right",
+                        "fade", "fade_slow", "none"), "slide"),
+}
+IMG_EXT = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
+MAX_BG = 50 * 1024 * 1024
+FILES = {
+    "background": ("background", "background", IMG_EXT, MAX_BG),
+    "default_avatar": ("avatar", "avatar", IMG_EXT, MAX_BG),
+    "anim_custom": ("animation", "animation", (".py",), 64 * 1024),
+}
+
+
+def check_animation(data):
+    """A custom animation is a Python file with a draw() function. It is only
+    READ here (never run as root): it must parse and define draw."""
+    import ast
+    try:
+        tree = ast.parse(data.decode("utf-8"))
+    except (SyntaxError, ValueError, UnicodeDecodeError) as e:
+        sys.exit("The animation file is not valid Python: %s" % e)
+    if not any(isinstance(n, ast.FunctionDef) and n.name == "draw"
+               for n in tree.body):
+        sys.exit("The animation file must define draw(cr, w, h, t).")
+
+
+def read_as_user(path, uid, limit):
+    if uid:
+        os.seteuid(uid)
+    try:
+        with open(path, "rb") as f:
+            return f.read(limit + 1)
+    finally:
+        os.seteuid(0)
+
+
+def collect_layouts():
+    """Which keyboard layouts each person has set up (XFCE), and the
+    computer's own; the login screen then lists only those."""
+    table = {"system": [list(p) for p in common.read_system_layouts()],
+             "users": {}}
+    for pw in pwd.getpwall():
+        if not 1000 <= pw.pw_uid < 60000 or not os.path.isdir(pw.pw_dir):
+            continue
+        try:                         # read with the person's own rights
+            os.setegid(pw.pw_gid)
+            os.seteuid(pw.pw_uid)
+            try:
+                with open(os.path.join(pw.pw_dir, common.XFCE_LAYOUT_FILE),
+                          "rb") as f:
+                    data = f.read(65536)
+            finally:
+                os.seteuid(0)
+                os.setegid(0)
+        except OSError:
+            continue
+        pairs = common.parse_xfce_layouts(data)
+        if pairs:
+            table["users"][pw.pw_name] = [list(p) for p in pairs]
+    os.makedirs(os.path.dirname(common.LAYOUTS_FILE), exist_ok=True)
+    tmp = common.LAYOUTS_FILE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(table, f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, common.LAYOUTS_FILE)
+
+
+def repair_tree():
+    """The login screen (user lightdm) needs root-owned, not group/world-
+    writable, readable folders and files. A caller's umask (often 002) must
+    not leave folders group-writable, so every Apply sets them right."""
+    if not os.path.isdir(BGDIR):
+        return
+    for top, dirs, files in os.walk(BGDIR):
+        for name in dirs + files:
+            full = os.path.join(top, name)
+            if os.path.islink(full):
+                os.remove(full)
+                continue
+            os.chown(full, 0, 0)
+            os.chmod(full, 0o755 if os.path.isdir(full) else 0o644)
+    os.chown(BGDIR, 0, 0)
+    os.chmod(BGDIR, 0o755)
+
+
+def main():
+    if os.geteuid() != 0 or len(sys.argv) != 2:
+        sys.exit("Usage: pkexec gdm-ui-greeter-apply SETTINGS_FILE")
+    os.umask(0o022)
+    uid = int(os.environ.get("PKEXEC_UID", "0"))
+    data = read_as_user(sys.argv[1], uid, 1024 * 1024)
+    cp = configparser.ConfigParser(interpolation=None)
+    cp.read_string(data.decode("utf-8", "replace"))
+    sec = cp["greeter"] if cp.has_section("greeter") else {}
+    clean = {k: v.replace("\n", " ") for k, v in sec.items() if k in ALLOWED}
+    for key, (options, fallback) in ENUMS.items():
+        if key in clean and clean[key].strip().lower() not in options:
+            clean[key] = fallback
+    for key in ("bright_color", "dim_color", "pal_color1", "pal_color2",
+                "pal_color3"):    # '#rrggbb' or nothing
+        if key in clean and not common.valid_color(clean[key].strip()):
+            clean[key] = ""
+    if "welcome_items" in clean:      # checked and rewritten, or dropped
+        items = common.parse_items(clean["welcome_items"])
+        if items is None:
+            del clean["welcome_items"]
+        else:
+            clean["welcome_items"] = common.dump_items(items)
+    if "panel_items" in clean:
+        pitems = common.parse_panel(clean["panel_items"])
+        if pitems is None:
+            del clean["panel_items"]
+        else:
+            clean["panel_items"] = common.dump_panel(pitems)
+    if "weather_city" in clean:   # plain place name only, 80 characters
+        clean["weather_city"] = "".join(
+            ch for ch in clean["weather_city"] if ch.isprintable())[:80].strip()
+
+    # every file the person picks is copied into its own system-wide folder
+    # (root-owned, so the login screen may open it); the setting then points
+    # at the copy. key: (folder, file name, allowed endings, size limit)
+    for key, (folder, stem, exts, limit) in FILES.items():
+        path = clean.get(key, "")
+        if not path:
+            clean[key] = ""
+            continue
+        real = os.path.realpath(path)
+        if real.startswith(BGDIR + "/"):      # already a system copy
+            clean[key] = real
+            if key == "anim_custom" and not real.startswith(
+                    BGDIR + "/animation/"):
+                sys.exit("A custom animation must be in %s/animation/." % BGDIR)
+            continue
+        ext = os.path.splitext(path)[1].lower()
+        if ext not in exts:
+            sys.exit("%s: only %s files are allowed." % (key, ", ".join(exts)))
+        data = read_as_user(path, uid, limit)
+        if len(data) > limit:
+            sys.exit("%s is larger than %d KB." % (key, limit // 1024))
+        if key == "anim_custom":
+            check_animation(data)
+        sub = os.path.join(BGDIR, folder)
+        os.makedirs(sub, exist_ok=True)
+        os.chmod(BGDIR, 0o755)
+        os.chmod(sub, 0o755)
+        for d in (sub, BGDIR):               # replace the old copy
+            for old in os.listdir(d):
+                f = os.path.join(d, old)
+                if old.startswith(stem) and os.path.isfile(f):
+                    os.remove(f)
+        dest = os.path.join(sub, stem + ext)
+        with open(dest, "wb") as f:
+            f.write(data)
+        os.chmod(dest, 0o644)
+        clean[key] = dest
+    for key, (lo, hi) in (("login_fade_delay", (0, 10000)),
+                          ("login_fade_time", (100, 5000)),
+                          ("anim_size", (24, 200))):
+        if key in clean:
+            try:
+                clean[key] = str(max(lo, min(hi, int(float(clean[key])))))
+            except ValueError:
+                del clean[key]
+    if "panel_height" in clean:
+        try:
+            clean["panel_height"] = str(
+                max(0, min(120, int(float(clean["panel_height"])))))
+        except ValueError:
+            del clean["panel_height"]
+    if clean.get("anim_style") not in (
+            None, "arc", "dots", "pulse", "ring", "bars", "orbit", "bounce",
+            "ripple", "dual", "infinity", "grid", "squares", "clock",
+            "custom"):
+        clean["anim_style"] = "arc"
+
+    repair_tree()
+    for key in ("background", "default_avatar", "anim_custom"):
+        why = common.trust_problem(clean[key]) if clean.get(key) else None
+        if why:
+            print("Warning: the login screen will not use %s: %s"
+                  % (key, why), file=sys.stderr)
+    out = configparser.ConfigParser(interpolation=None)
+    out["greeter"] = clean
+    os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    tmp = CONF + ".tmp"
+    with open(tmp, "w") as f:
+        out.write(f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, CONF)
+    try:
+        collect_layouts()
+    except Exception as e:        # never stops the settings from saving
+        print("Warning: keyboard layouts not read: %s" % e, file=sys.stderr)
+    print("Saved", CONF)
+
+
+if __name__ == "__main__":
+    main()

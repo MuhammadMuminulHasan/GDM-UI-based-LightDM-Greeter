@@ -1,0 +1,136 @@
+#!/bin/sh
+# Removes the GDM-UI-based LightDM Greeter completely: the package, the
+# saved settings, the per-user login pictures and backgrounds, the sudo rule
+# and the fonts that came with it. LightDM goes back to its default greeter.
+#   sudo gdm-ui-greeter-uninstall          asks first
+#   sudo gdm-ui-greeter-uninstall --yes    does not ask
+#   --keep-deps   keep the programs that were installed only for the
+#                 greeter (by default they are removed with it)
+# (--from-gui is used by the Settings program: it returns at once and does
+# the removal a moment later, in the background, once Settings has closed.)
+PKG=gdm-ui-based-lightdm-greeter
+LOG=/var/log/gdm-ui-greeter-uninstall.log
+YES=0; GUI=0; BG=0; KEEPDEPS=0
+for a in "$@"; do
+  case "$a" in
+    --yes|-y) YES=1 ;;
+    --from-gui) GUI=1; YES=1 ;;
+    --background) BG=1; YES=1 ;;
+    --keep-deps) KEEPDEPS=1 ;;
+    -h|--help) sed -n 2,11p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $a"; exit 2 ;;
+  esac
+done
+[ "$(id -u)" = 0 ] || { echo "Run with: sudo gdm-ui-greeter-uninstall"; exit 1; }
+
+# programs that came only with the greeter (a list kept since the install;
+# LightDM, what you installed yourself and what others need are never in it)
+DEPS=""
+DEPSBIN=/usr/lib/gdm-ui-greeter/gdm-ui-greeter-deps
+if [ "$KEEPDEPS" = 0 ] && [ -x "$DEPSBIN" ] && command -v dpkg >/dev/null 2>&1; then
+  DEPS=$("$DEPSBIN" list 2>/dev/null | tr '\n' ' ')
+fi
+if [ "$GUI" = 1 ]; then
+  # go on in the background, a moment later (Settings must close first)
+  setsid sh -c 'sleep 2; exec "$0" --background' "$0" \
+    </dev/null >/dev/null 2>&1 &
+  echo "Uninstall started."
+  exit 0
+fi
+if [ "$BG" = 1 ]; then
+  exec >>"$LOG" 2>&1
+  echo "=== $(date) ==="
+fi
+
+if [ "$YES" = 0 ]; then
+  echo "This removes the GDM-UI-based LightDM Greeter, its settings, the"
+  echo "per-user login pictures and backgrounds, and the Quicksand and"
+  echo "Comfortaa fonts that came with it. LightDM goes back to its default"
+  echo "greeter."
+  if [ -n "$DEPS" ]; then
+    echo
+    echo "These programs were installed only for the greeter and are removed"
+    echo "too (LightDM stays):"
+    echo "  $DEPS"
+    echo "(Use --keep-deps to keep them.)"
+  fi
+  printf "Continue? [y/N] "
+  read -r ans
+  case "$ans" in y|Y|yes|YES) ;; *) echo "Cancelled."; exit 1 ;; esac
+fi
+
+WAS_ACTIVE=0
+[ -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf ] && WAS_ACTIVE=1
+
+# 1. LightDM's default greeter again (before anything disappears)
+rm -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf
+
+# 2. the package itself (deb or rpm; a source install has none)
+if command -v dpkg >/dev/null 2>&1 && dpkg -s "$PKG" >/dev/null 2>&1; then
+  if [ -n "$DEPS" ]; then
+    # safety net: if apt would remove anything else, remove only the greeter
+    EXTRA=$(apt-get -s purge $PKG $DEPS 2>/dev/null | sed -n 's/^Purg \([^ ]*\).*/\1/p' \
+            | grep -vxF -e "$PKG" $(for d in $DEPS; do printf -- '-e %s ' "$d"; done) || true)
+    if [ -n "$EXTRA" ]; then
+      echo "Not removing the extra programs (apt would also remove: $EXTRA)."
+      DEPS=""
+    fi
+  fi
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y "$PKG" $DEPS \
+    || dpkg --purge "$PKG" || echo "Could not remove the package."
+elif command -v rpm >/dev/null 2>&1 && rpm -q "$PKG" >/dev/null 2>&1; then
+  if command -v dnf >/dev/null 2>&1; then
+    # dnf also removes the dependencies it installed for us; keep LightDM
+    for k in lightdm lightdm-gtk lightdm-gobject; do
+      rpm -q "$k" >/dev/null 2>&1 && dnf mark install "$k" >/dev/null 2>&1
+    done
+    if [ "$KEEPDEPS" = 1 ]; then dnf remove -y --setopt=clean_requirements_on_remove=False "$PKG"
+    else dnf remove -y "$PKG"; fi
+  elif command -v zypper >/dev/null 2>&1; then zypper --non-interactive remove "$PKG"
+  elif command -v yum >/dev/null 2>&1; then yum remove -y "$PKG"
+  else rpm -e "$PKG"; fi || echo "Could not remove the package."
+fi
+
+# 3. leftovers (a package manager's plain "remove" keeps some of them)
+rm -f /etc/lightdm/gdm-ui-greeter.conf \
+      /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf \
+      /etc/sudoers.d/gdm-ui-greeter
+rm -rf /var/lib/gdm-ui-greeter /usr/share/gdm-ui-greeter \
+       /usr/lib/gdm-ui-greeter /usr/share/fonts/gdm-ui-greeter \
+       /usr/share/doc/gdm-ui-based-lightdm-greeter
+rm -f /usr/bin/gdm-ui-greeter /usr/bin/gdm-ui-greeter-settings \
+      /usr/bin/gdm-ui-greeter-activate /usr/bin/gdm-ui-greeter-restore \
+      /usr/bin/gdm-ui-greeter-test /usr/share/xgreeters/gdm-ui-greeter.desktop \
+      /usr/share/applications/gdm-ui-greeter-settings.desktop \
+      /etc/xdg/autostart/gdm-ui-greeter-cursor.desktop \
+      /etc/xdg/autostart/gdm-ui-greeter-firstrun.desktop \
+      /usr/share/polkit-1/actions/org.gdmuigreeter.userstore.policy \
+      /usr/share/polkit-1/actions/org.gdmuigreeter.uninstall.policy
+# the greeter's own cache (the login screen's user) and each person's
+# first-run mark; only folders named gdm-ui-greeter
+LH=$(getent passwd lightdm 2>/dev/null | cut -d: -f6)
+for d in "$LH/.cache/gdm-ui-greeter" /root/.config/gdm-ui-greeter \
+         /home/*/.config/gdm-ui-greeter; do
+  [ -n "$d" ] && [ -d "$d" ] && [ "$(basename "$d")" = gdm-ui-greeter ] \
+    && rm -rf "$d"
+done
+command -v fc-cache >/dev/null 2>&1 && fc-cache -f >/dev/null 2>&1
+
+echo "GDM-UI-based LightDM Greeter has been removed."
+echo "LightDM uses its default greeter again. RESTART the computer now:"
+echo "LightDM still remembers the old greeter until it starts again, so do"
+echo "not log out before restarting."
+
+# tell the logged-in people on their screen (best effort, background run)
+if [ "$BG" = 1 ]; then
+  for u in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $2}' | sort -u); do
+    [ "$u" -ge 1000 ] 2>/dev/null || continue
+    n=$(getent passwd "$u" | cut -d: -f1)
+    [ -n "$n" ] && command -v notify-send >/dev/null 2>&1 && \
+      runuser -u "$n" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$u/bus" \
+        notify-send -u critical "GDM-UI Greeter removed" \
+        "Restart the computer now; do not log out before that." \
+        >/dev/null 2>&1 || true
+  done
+fi
+exit 0

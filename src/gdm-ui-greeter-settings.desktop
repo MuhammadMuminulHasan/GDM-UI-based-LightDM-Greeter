@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=GDM-UI Greeter Settings
+Comment=Customise, activate and test the login screen
+Exec=gdm-ui-greeter-settings
+Icon=preferences-desktop-theme
+Type=Application
+Categories=Settings;DesktopSettings;GTK;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
