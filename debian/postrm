@@ -13,6 +13,8 @@ esac
 case "$1" in
 purge)
     rm -f /etc/lightdm/gdm-ui-greeter.conf
+    rm -f /etc/lightdm/gdm-ui-greeter-style.json
+    rm -f /etc/lightdm/gdm-ui-greeter-root-pin
     rm -rf /var/lib/gdm-ui-greeter /usr/share/gdm-ui-greeter
     # the greeter's cache (login screen user) and each person's first-run mark
     LH=$(getent passwd lightdm 2>/dev/null | cut -d: -f6 || true)

@@ -1,5 +1,5 @@
-# When you push a tag like v1.0, this builds the .deb and the .rpm and
-# attaches both to a GitHub Release (created automatically).
+# When you push a tag like v1.0, this builds the .deb, the .rpm and the
+# Arch package and attaches all three to a GitHub Release (created automatically).
 name: Release
 on:
   push:
@@ -7,7 +7,34 @@ on:
 permissions:
   contents: write
 jobs:
+  arch:
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Arch package
+        run: |
+          V=$(sed -n 's/^pkgver=//p' aur/PKGBUILD)
+          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} but aur/PKGBUILD says $V"; exit 1; }
+          # makepkg does not run as root, so build as an ordinary user
+          useradd -m builder
+          B=/home/builder/pkg
+          mkdir -p "$B"
+          cp aur/PKGBUILD aur/*.install "$B/"
+          # package the checked-out files, under the name PKGBUILD downloads
+          tar -czf "$B/gdm-ui-based-lightdm-greeter-$V.tar.gz" \
+              --exclude=./.git --transform "s,^\.,GDM-UI-based-LightDM-Greeter-$V," .
+          chown -R builder "$B"
+          su builder -c "cd $B && makepkg --nodeps"
+          cp "$B"/*.pkg.tar.zst GDM-UI-based-LightDM-Greeter.pkg.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-package
+          path: GDM-UI-based-LightDM-Greeter.pkg.tar.zst
+          if-no-files-found: error
+
   build:
+    needs: arch
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -18,11 +45,23 @@ jobs:
           V=$(sed -n 's/^VERSION="\(.*\)"/\1/p' build-deb.sh)
           [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} but build-deb.sh says $V"; exit 1; }
       - name: Build .deb and .rpm
-        run: sh build-deb.sh && sh build-rpm.sh
+        run: |
+          sh build-deb.sh
+          sh build-rpm.sh
+          sh build-rpm.sh suse
+          sh build-tar.sh
+          sh packaging/slackware/gdm-ui-based-lightdm-greeter.SlackBuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: arch-package
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             GDM-UI-based-LightDM-Greeter.deb
             GDM-UI-based-LightDM-Greeter.rpm
+            GDM-UI-based-LightDM-Greeter.pkg.tar.zst
+            GDM-UI-based-LightDM-Greeter-openSUSE.rpm
+            GDM-UI-based-LightDM-Greeter.tar.gz
+            *.txz
           generate_release_notes: true

@@ -9,7 +9,8 @@
 if [ "$1" = "--demo" ]; then exec /usr/bin/gdm-ui-greeter "$@"; fi
 REAL=$(command -v Xephyr 2>/dev/null)
 [ -n "$REAL" ] || {
-  echo "The real test needs Xephyr:  sudo apt install xserver-xephyr"; exit 1; }
+  echo "The real test needs Xephyr (package: xserver-xephyr, xorg-server-xephyr or xorg-x11-server-Xephyr)"; exit 1; }
+LIGHTDM=$(command -v lightdm 2>/dev/null) || LIGHTDM=/usr/sbin/lightdm
 TMP=$(mktemp /tmp/gdm-ui-greeter-test-XXXX.conf)
 BIN=""
 LPID=""
@@ -39,7 +40,7 @@ if [ "$1" != "--windowed" ]; then
   echo "keyboard and mouse), then Alt+F4. Or press Ctrl+C in this terminal."
 fi
 echo "Test mode: log in with YOUR real password; nothing is changed."
-/usr/sbin/lightdm --test-mode --debug -c "$TMP" &
+"$LIGHTDM" --test-mode --debug -c "$TMP" &
 LPID=$!
 # LightDM thinks a closed test window is a crashed X server and starts a new
 # one (a second Alt+F4 then stops it, if it comes fast). So watch the test

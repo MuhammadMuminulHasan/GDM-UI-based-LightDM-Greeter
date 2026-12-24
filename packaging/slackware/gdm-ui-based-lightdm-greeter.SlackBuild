@@ -1,0 +1,16 @@
+#!/bin/sh
+# Builds gdm-ui-based-lightdm-greeter-VERSION-noarch-1.txz from this source tree.
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+SRC=$HERE/../..
+VERSION=$(sed -n 's/^VERSION="\(.*\)"/\1/p' "$SRC/build-deb.sh")
+OUT=${OUTPUT:-$SRC}
+OUT=$(cd "$OUT" && pwd)
+PKG=$(mktemp -d)
+trap 'rm -rf "$PKG"' EXIT
+chmod 755 "$PKG"
+sh "$SRC/install.sh" "$PKG"
+mkdir -p "$PKG/install"
+cp "$HERE/slack-desc" "$HERE/doinst.sh" "$PKG/install/"
+(cd "$PKG" && tar --owner=0 --group=0 -cJf "$OUT/gdm-ui-based-lightdm-greeter-$VERSION-noarch-1.txz" .)
+echo "Built $OUT/gdm-ui-based-lightdm-greeter-$VERSION-noarch-1.txz"

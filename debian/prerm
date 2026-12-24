@@ -2,6 +2,10 @@
 set -e
 case "$1" in
 remove|deconfigure)
+    /usr/lib/gdm-ui-greeter/gdm-ui-greeter-pin disable || true
+    /usr/lib/gdm-ui-greeter/gdm-ui-greeter-fp disable-all || true
+    /usr/lib/gdm-ui-greeter/gdm-ui-greeter-face disable-all || true
+    /usr/lib/gdm-ui-greeter/gdm-ui-greeter-key disable-all || true
     # never leave LightDM pointing at a greeter that is about to disappear
     if [ -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf ]; then
         rm -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf

@@ -1,0 +1,18 @@
+# Maintainer: Muhammad Muminul Hasan <mumindk09@gmail.com>
+pkgname=gdm-ui-based-lightdm-greeter
+pkgver=1.1
+pkgrel=0
+pkgdesc="GDM-style LightDM greeter that stays light on resources"
+url="https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter"
+arch="noarch"
+license="MIT AND OFL-1.1"
+depends="lightdm lightdm-gtk-greeter python3 py3-gobject3 py3-cairo gtk+3.0
+	gdk-pixbuf pango linux-pam polkit sudo fontconfig ca-certificates util-linux-misc xsetroot picom"
+install="$pkgname.post-install $pkgname.post-upgrade $pkgname.pre-deinstall"
+options="!check"
+source="$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+builddir="$srcdir/GDM-UI-based-LightDM-Greeter-$pkgver"
+
+package() {
+	sh "$builddir/install.sh" "$pkgdir"
+}

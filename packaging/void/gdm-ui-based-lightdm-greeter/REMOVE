@@ -1,0 +1,9 @@
+case "${ACTION}" in
+pre)
+    if [ "${UPDATE}" != yes ]; then
+/usr/lib/gdm-ui-greeter/gdm-ui-greeter-pin disable || true
+for h in fp face key; do /usr/lib/gdm-ui-greeter/gdm-ui-greeter-$h disable-all || true; done
+rm -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf
+    fi
+    ;;
+esac

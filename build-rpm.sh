@@ -8,6 +8,11 @@ cd "$(dirname "$0")"
 HERE=$(pwd)
 VERSION=$(sed -n 's/^VERSION="\(.*\)"/\1/p' build-deb.sh)
 OUT=GDM-UI-based-LightDM-Greeter.rpm
+SPEC=rpm/gdm-ui-based-lightdm-greeter.spec
+if [ "$1" = suse ]; then          # ./build-rpm.sh suse : for openSUSE
+    OUT=GDM-UI-based-LightDM-Greeter-openSUSE.rpm
+    SPEC=rpm/opensuse.spec
+fi
 TOP=$(mktemp -d)
 trap 'rm -rf "$TOP"' EXIT
 rpmbuild -bb --target noarch \
@@ -15,6 +20,6 @@ rpmbuild -bb --target noarch \
     --define "srcdir $HERE" \
     --define "ver $VERSION" \
     --define "_buildhost localhost" \
-    rpm/gdm-ui-based-lightdm-greeter.spec
+    "$SPEC"
 cp "$TOP"/RPMS/noarch/*.rpm "$OUT"
 echo "Built $OUT"

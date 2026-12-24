@@ -1,0 +1,10 @@
+gdm-ui-based-lightdm-greeter: gdm-ui-based-lightdm-greeter (LightDM greeter)
+gdm-ui-based-lightdm-greeter:
+gdm-ui-based-lightdm-greeter: GDM-style LightDM greeter that stays light on resources.
+gdm-ui-based-lightdm-greeter: Needs lightdm and lightdm-gtk-greeter (SlackBuilds.org), PyGObject,
+gdm-ui-based-lightdm-greeter: pycairo, GTK 3, polkit, sudo and picom.
+gdm-ui-based-lightdm-greeter:
+gdm-ui-based-lightdm-greeter: https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter
+gdm-ui-based-lightdm-greeter:
+gdm-ui-based-lightdm-greeter:
+gdm-ui-based-lightdm-greeter:

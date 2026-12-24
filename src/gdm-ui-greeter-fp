@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+#  new file
+"""Fingerprint login switch.  enable / disable: through pkexec, own account.
+gate: run by PAM (pam_exec) to learn whether the greeter chose the fingerprint.
+disable-all: removes the PAM lines (package removal)."""
+import os, pwd, subprocess, sys, time
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, "/usr/lib/gdm-ui-greeter")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gdmui_distro  # noqa: E402
+import gdmui_pam  # noqa: E402
+
+BASE = "/var/lib/gdm-ui-greeter"
+OK, CH = BASE + "/fp-ok", BASE + "/choice"
+PAM, TAG = "/etc/pam.d/lightdm", "# gdm-ui-greeter-fp"
+SELF = "/usr/lib/gdm-ui-greeter/gdm-ui-greeter-fp"
+
+def pam(on):
+    if gdmui_pam.managed(PAM):
+        return            # NixOS: the module writes the PAM rules
+    gdmui_pam.prepare(PAM)
+    with open(PAM) as f:
+        lines = [l for l in f if TAG not in l]
+    if on:
+        at = next((i for i, l in enumerate(lines) if "gdm-ui-greeter-pin" in l or
+                   gdmui_pam.is_anchor(l)), None)
+        if at is None:
+            sys.exit("Unsupported setup: no system password line in " + PAM)
+        lines[at:at] = [
+            "auth [success=ok default=1] pam_exec.so quiet %s gate %s\n" % (SELF, TAG),
+            "auth [success=done default=ignore] pam_fprintd.so max-tries=3 "
+            "timeout=15 %s\n" % TAG]
+    with open(PAM + ".new", "w") as f:
+        f.writelines(lines)
+    os.chmod(PAM + ".new", 0o644)
+    os.replace(PAM + ".new", PAM)
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "gate":
+        u = os.environ.get("PAM_USER", "")
+        try:
+            p = "%s/%s" % (CH, pwd.getpwnam(u).pw_name)
+            fresh = time.time() - os.stat(p).st_mtime < 3600
+            with open(p) as f:
+                want = f.read(32).strip() == "fingerprint"
+            sys.exit(0 if fresh and want and os.path.exists(OK + "/" + u) else 1)
+        except (KeyError, OSError):
+            sys.exit(1)
+    if os.getuid() != 0:
+        sys.exit("Needs pkexec.")
+    if cmd == "disable-all":
+        pam(False)
+        return
+    try:
+        pw = pwd.getpwuid(int(os.environ.get("PKEXEC_UID", "-1")))
+    except (KeyError, ValueError):
+        sys.exit("Needs pkexec.")
+    mark = "%s/%s" % (OK, pw.pw_name)
+    if cmd == "enable":
+        if not gdmui_distro.pam_module("pam_fprintd.so"):
+            sys.exit("Fingerprint support (the fprintd PAM module) is not installed.")
+        r = subprocess.run(["fprintd-list", pw.pw_name], capture_output=True, text=True)
+        if "#" not in r.stdout:
+            sys.exit("No enrolled fingerprint for %s. Enroll a finger first." % pw.pw_name)
+        pam(True)
+        os.makedirs(OK, 0o755, exist_ok=True)
+        os.chmod(OK, 0o755)
+        os.makedirs(CH, 0o750, exist_ok=True)
+        try:
+            lp = pwd.getpwnam("lightdm")
+            os.chown(CH, lp.pw_uid, lp.pw_gid)
+        except KeyError:
+            os.chmod(CH, 0o770)
+        open(mark, "w").close()
+        os.chmod(mark, 0o644)
+    elif cmd == "disable":
+        if os.path.exists(mark):
+            os.remove(mark)
+        if not os.path.isdir(OK) or not os.listdir(OK):
+            pam(False)
+    else:
+        sys.exit("usage: enable | disable | disable-all | gate")
+
+if __name__ == "__main__":
+    main()

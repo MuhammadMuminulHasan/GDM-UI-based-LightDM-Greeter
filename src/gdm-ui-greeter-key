@@ -1,0 +1,282 @@
+#!/usr/bin/python3
+#  new file
+"""Security key (FIDO2 / U2F) login helper (same pattern as -fp and -face).
+  pkexec ... enroll          register a key: PIN of the key (may be empty) on
+                             stdin, touch the key, then "commit" on stdin
+  pkexec ... enable | disable | remove     own account
+  pkexec ... disable-all     package removal (PAM lines)
+  status [USER]              anyone: JSON
+  gate                       run by PAM (pam_exec)
+The key itself is checked by pam_u2f. A failed check falls through to the
+password."""
+import glob
+import json
+import os
+import pwd
+import re
+import signal
+import subprocess
+import sys
+import time
+
+BASE = "/var/lib/gdm-ui-greeter"
+DATA = BASE + "/key"             # root only: <user> = one pam_u2f line
+AUTHFILE = BASE + "/key.authfile"
+OK = BASE + "/key-ok"            # world readable markers: key login is on
+HAS = BASE + "/key-has"          # ... number of keys stored
+CH = BASE + "/choice"
+PAM, TAG = "/etc/pam.d/lightdm", "# gdm-ui-greeter-key"
+SELF = "/usr/lib/gdm-ui-greeter/gdm-ui-greeter-key"
+sys.dont_write_bytecode = True
+sys.path.insert(0, "/usr/lib/gdm-ui-greeter")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gdmui_distro  # noqa: E402
+import gdmui_pam  # noqa: E402
+
+ORIGIN = "pam://gdm-ui-greeter"
+MAX_KEYS = 5
+CRED = r"(:[A-Za-z0-9+/=_*,.\-]+)"
+
+
+def pam_module():
+    return gdmui_distro.pam_module("pam_u2f.so")
+
+
+def have_tool():
+    return any(os.access(d + "/pamu2fcfg", os.X_OK)
+               for d in ("/usr/bin", "/usr/local/bin", "/bin"))
+
+
+def devices(sysfs="/sys/class/hidraw"):
+    """Plugged-in FIDO keys: HID devices of the FIDO usage page 0xF1D0."""
+    n = 0
+    for path in glob.glob(sysfs + "/hidraw*/device/report_descriptor"):
+        try:
+            with open(path, "rb") as f:
+                n += b"\x06\xd0\xf1" in f.read(4096)
+        except OSError:
+            pass
+    return n
+
+
+def add_line(old, new, user):
+    """The stored line after registering. new: pamu2fcfg output, a whole line
+    for the first key, ":handle,key,..." for another one. ValueError if it is
+    not what is expected (it goes into a file that decides who may log in)."""
+    new = new.strip()
+    if old:
+        if not re.fullmatch(CRED, new):
+            raise ValueError("unexpected answer from pamu2fcfg")
+        line = old.strip() + new
+    else:
+        if not re.fullmatch(re.escape(user) + CRED, new):
+            raise ValueError("unexpected answer from pamu2fcfg")
+        line = new
+    if line.count(":") > MAX_KEYS:
+        raise ValueError("at most %d keys" % MAX_KEYS)
+    return line
+
+
+def write(path, text, mode):
+    fd = os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.chmod(path + ".new", mode)
+    os.replace(path + ".new", path)
+
+
+def rebuild():
+    lines = []
+    for path in sorted(glob.glob(DATA + "/*")):
+        if not path.endswith(".new"):
+            with open(path, encoding="utf-8") as f:
+                lines.append(f.read().strip() + "\n")
+    write(AUTHFILE, "".join(lines), 0o600)
+
+
+def pam_text(lines, on):
+    """The PAM file with or without our two lines. Never "nouserok": that
+    would let in a user with no key."""
+    lines = [l for l in lines if TAG not in l]
+    if on:
+        ours = ("gdm-ui-greeter-pin", "gdm-ui-greeter-fp", "gdm-ui-greeter-face")
+        at = next((i for i, l in enumerate(lines)
+                   if any(o in l for o in ours)
+                   or gdmui_pam.is_anchor(l)), None)
+        if at is None:
+            raise ValueError("Unsupported setup: no system password line in " + PAM)
+        lines[at:at] = [
+            "auth [success=ok default=1] pam_exec.so quiet %s gate %s\n" % (SELF, TAG),
+            "auth [success=done default=ignore] pam_u2f.so authfile=%s "
+            "origin=%s appid=%s cue %s\n" % (AUTHFILE, ORIGIN, ORIGIN, TAG)]
+    return lines
+
+
+def pam(on):
+    if gdmui_pam.managed(PAM):
+        return            # NixOS: the module writes the PAM rules
+    gdmui_pam.prepare(PAM)
+    with open(PAM) as f:
+        lines = f.readlines()
+    try:
+        lines = pam_text(lines, on)
+    except ValueError as e:
+        sys.exit(str(e))
+    write(PAM, "".join(lines), 0o644)
+
+
+def locked(user, shadow="/etc/shadow"):
+    """An account locked with usermod -L / passwd -l stays locked."""
+    try:
+        with open(shadow) as f:
+            for line in f:
+                name, _s, rest = line.partition(":")
+                if name == user:
+                    return rest.startswith("!")
+    except OSError:
+        return True
+    return False
+
+
+def cmd_gate():
+    try:
+        name = pwd.getpwnam(os.environ.get("PAM_USER", "")).pw_name
+        p = "%s/%s" % (CH, name)
+        fresh = time.time() - os.stat(p).st_mtime < 3600
+        with open(p) as f:
+            want = f.read(32).strip() == "key"
+        good = (fresh and want and name != "root" and not locked(name)
+                and os.path.exists("%s/%s" % (OK, name)))
+        sys.exit(0 if good else 1)
+    except (KeyError, OSError):
+        sys.exit(1)
+
+
+def stored(user):
+    try:
+        with open("%s/%s" % (HAS, user)) as f:
+            return int(f.read(8) or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def status(user):
+    missing = ([] if pam_module() else ["pam_u2f"]) + \
+              ([] if have_tool() else ["pamu2fcfg"])
+    return {"ok": not missing, "missing": missing, "devices": devices(),
+            "keys": stored(user),
+            "enabled": os.path.exists("%s/%s" % (OK, user))}
+
+
+def out(*a):
+    print(*a, flush=True)
+
+
+def cmd_enroll(user):
+    if user == "root":
+        sys.exit("Security key login is not offered for root.")
+    if not status(user)["ok"]:
+        sys.exit("Security key support is not installed.")
+    if not devices():
+        sys.exit("No security key found. Plug it in and try again.")
+    signal.signal(signal.SIGALRM, lambda *_a: os._exit(1))
+    signal.alarm(150)
+    pin = sys.stdin.readline().rstrip("\n")
+    path = "%s/%s" % (DATA, user)
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = f.read().strip()
+    except FileNotFoundError:
+        old = ""
+    cmd = ["pamu2fcfg", "-o", ORIGIN, "-i", ORIGIN] + \
+        (["-n"] if old else ["-u", user])
+    out("touch")
+    try:   # no controlling terminal: a PIN question is answered from stdin
+        r = subprocess.run(cmd, input=pin + "\n", capture_output=True,
+                           text=True, timeout=60, start_new_session=True)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        sys.exit("The key did not answer: %s" % e)
+    if r.returncode != 0:
+        sys.exit((r.stderr.strip() or "Registering failed.")[-200:])
+    try:
+        line = add_line(old, r.stdout, user)
+    except ValueError as e:
+        sys.exit(str(e))
+    out("ready")
+    if sys.stdin.readline().strip() != "commit":
+        sys.exit("Cancelled.")
+    os.makedirs(DATA, 0o700, exist_ok=True)
+    os.chmod(DATA, 0o700)
+    write(path, line + "\n", 0o600)
+    os.makedirs(HAS, 0o755, exist_ok=True)
+    os.chmod(HAS, 0o755)
+    write("%s/%s" % (HAS, user), str(line.count(":")), 0o644)
+    rebuild()
+    out("saved")
+
+
+def drop(path):
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "gate":
+        cmd_gate()
+    if cmd == "status":
+        try:
+            u = (pwd.getpwnam(sys.argv[2]) if len(sys.argv) > 2
+                 else pwd.getpwuid(os.getuid())).pw_name
+        except KeyError:
+            sys.exit("No such user.")
+        print(json.dumps(status(u)))
+        return
+    if os.getuid() != 0:
+        sys.exit("Needs pkexec.")
+    os.umask(0o022)
+    if cmd == "disable-all":
+        pam(False)
+        return
+    try:
+        user = pwd.getpwuid(int(os.environ.get("PKEXEC_UID", "-1"))).pw_name
+    except (KeyError, ValueError):
+        sys.exit("Needs pkexec.")
+    mark = "%s/%s" % (OK, user)
+    if cmd == "enroll":
+        cmd_enroll(user)
+    elif cmd == "enable":
+        if user == "root":
+            sys.exit("Security key login is not offered for root.")
+        if not stored(user):
+            sys.exit("No security key is stored for %s. Set one up first." % user)
+        if not pam_module():
+            sys.exit("Security key support (libpam-u2f) is not installed.")
+        rebuild()
+        pam(True)
+        os.makedirs(OK, 0o755, exist_ok=True)
+        os.chmod(OK, 0o755)
+        os.makedirs(CH, 0o750, exist_ok=True)
+        try:
+            lp = pwd.getpwnam("lightdm")
+            os.chown(CH, lp.pw_uid, lp.pw_gid)
+        except KeyError:
+            os.chmod(CH, 0o770)
+        write(mark, "", 0o644)
+    elif cmd in ("disable", "remove"):
+        drop(mark)
+        if cmd == "remove":
+            drop("%s/%s" % (DATA, user))
+            drop("%s/%s" % (HAS, user))
+            if os.path.isdir(DATA):
+                rebuild()
+        if not os.path.isdir(OK) or not os.listdir(OK):
+            pam(False)
+    else:
+        sys.exit("usage: enroll | enable | disable | remove | disable-all | status | gate")
+
+
+if __name__ == "__main__":
+    main()

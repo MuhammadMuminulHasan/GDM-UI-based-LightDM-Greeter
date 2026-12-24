@@ -5,36 +5,54 @@ import colorsys
 import json
 import math
 import os
+import datetime
 import re
 import stat
+import time
 import xml.etree.ElementTree as ET
 
-ITEM_TYPES = ("clock", "vclock", "text", "weather", "weekday", "news")
+from gdmui_i18n import _      #  English unless a .mo exists
+
+import gdmui_widgets
+
+ITEM_TYPES = ("clock", "vclock", "statusbar", "text", "weather", "weekday",
+              "news", "countdown", "calendar", "dayline", "sun")
 MAX_ITEMS = 12
-ONLY_ONE = ("clock", "vclock", "weather", "weekday", "news")   # text boxes: many
+ONLY_ONE = ("clock", "vclock", "statusbar", "weather", "weekday", "news",
+            "calendar", "dayline", "sun")   # text boxes and countdowns: many
 
 # per type: its own settings with their defaults (type of default = type of value)
 ITEM_DEFAULTS = {
     "clock": {"time_format": "%H:%M", "date_format": "%A, %d %B",
               "show_date": True, "size": 110, "date_size": 22},
-    # vertical clock: hours over minutes, a date and view-only battery /
-    # Wi-Fi icons; each of the three parts has its own position
+    # vertical clock: hours over minutes (only that; 1.1: the date and the
+    # icons moved to the separate "statusbar" item below)
     "vclock": {"hour_format": "%H", "minute_format": "%M",
-               "date_format": "%A, %B %d", "show_date": True,
-               "show_status": True, "size": 85, "date_size": 14,
-               "status_size": 14, "color2": "auto2",
-               "line_gap": -10, "dx": 2.5, "dy": 5.0, "sx": 97.5, "sy": 5.0},
+               "size": 85, "color2": "auto2", "line_gap": -10},
+    # status bar (1.1): a date and view-only battery / Wi-Fi icons, each
+    # with its own position and anchor point. The item's own x / y / anchor
+    # are not used (the two parts have dx,dy,danchor and sx,sy,sanchor).
+    "statusbar": {"date_format": "%A, %B %d", "show_date": True,
+                  "show_status": True, "date_size": 14, "status_size": 14,
+                  "dx": 2.5, "dy": 5.0, "sx": 97.5, "sy": 5.0},
     "text": {"text": "Welcome", "size": 28},
     "weather": {"city": "", "units": "c", "size": 34},
     "weekday": {"format": "%A", "uppercase": True, "show_date": True,
                 "date_format": "%d %B %Y", "size": 64, "date_size": 20},
     "news": {"url": "", "refresh": 30, "rotate": 12, "source": True,
              "size": 26, "width": 36, "lines": 3},
+    "countdown": {"label": "My event", "date": "", "size": 48,
+                  "date_size": 20},
+    "calendar": {"week_start": "mon", "size": 22, "date_size": 16},
+    "dayline": {"quotes": "", "size": 22},
+    "sun": {"lat": "", "lon": "", "time_format": "%H:%M", "size": 22},
 }
 RANGES = {"size": (8, 400), "date_size": (8, 200), "status_size": (10, 64), "line_gap": (-300, 300), "refresh": (5, 240),
           "rotate": (4, 120), "width": (10, 95), "lines": (1, 8)}
 START_POS = {"clock": (50, 34), "text": (50, 62), "weather": (50, 89),
-             "weekday": (50, 18), "news": (50, 76), "vclock": (50, 46)}
+             "weekday": (50, 18), "news": (50, 76), "vclock": (50, 46),
+             "statusbar": (50, 5), "countdown": (50, 66),
+             "calendar": (85, 68), "dayline": (50, 92), "sun": (14, 92)}
 # Anchor point: which point of an item sits at its X / Y position.
 # name -> (horizontal 0..1, vertical 0..1); 0 = left / top, 1 = right / bottom
 ANCHORS = {
@@ -83,6 +101,12 @@ def contrast(l1, l2):
 
 
 AUTO_DIM_MAX = 0.55          # the most the picture is darkened automatically
+#  Light theme (dark text): near-black text is the only thing that
+# reaches the wanted contrast when the picture is only washed a little, so the
+# extracted colours collapsed to black. Light theme therefore washes the picture
+# a bit more (headroom) and asks less of the colours (see make_palette).
+AUTO_DIM_MAX_LIGHT = 0.68
+LIGHT_HEADROOM = 1.4
 FALLBACK_PALETTE = ("#ffffff", "#e3e9f5", "#c9d3e8")
 
 # Settings of the automatic colour palette (page "Colour palette").
@@ -100,6 +124,8 @@ PAL_DEFAULTS = {
     "pal_dim_min_contrast": 4.5,
     "pal_auto_dim": True,       # darken the picture a little if text needs it
     "pal_fade_ms": 1000,        # change of colours when the picture changes
+    "pal_surface": True,        # panel / box / rows / hover get a light tint
+    "pal_surface_amount": 0.4,  # how strong that tint is (0 = hardly any)
     "pal_color1": "", "pal_color2": "", "pal_color3": "",
 }
 
@@ -202,6 +228,28 @@ def _theme_colour(pixels, vivid):
     return L, math.hypot(a, b), math.atan2(b, a)
 
 
+def surface_colours(C, h, dark, amount):
+    """The colour the greeter's own backgrounds (panel, password box, user
+    rows) are painted with, and the colour of hover / pressed highlights.
+    The picture's theme hue (h) and richness (C) give a light tint: dark
+    theme = a deep, tinted dark; light theme = a faintly tinted white. A
+    grey picture (C near 0) stays plain black / white. The lightness is
+    fixed by the theme, never by the picture, so text on it stays readable.
+    Returns (surface rgb, highlight rgb)."""
+    a = max(0.0, min(1.0, amount))
+    presence = min(1.0, max(0.0, C) / 0.04)
+    if dark:
+        Ls = 0.04 + (0.06 + 0.20 * a) * presence
+        Cs = min(0.16, C * 1.2) * (0.35 + 0.65 * a)
+        Lh = 0.62
+    else:
+        Ls = 1.0 - (0.015 + 0.05 * a) * presence
+        Cs = min(0.10, C) * (0.25 + 0.75 * a) * 0.6
+        Lh = 0.45
+    Ch = min(0.16, C * 1.3) * presence
+    return from_oklch(Ls, Cs * presence, h), from_oklch(Lh, Ch, h)
+
+
 def make_palette(pixels, light_text, overlay=(0, 0, 0), dim=0.0, opts=None,
                  panel=None):
     """The automatic palette of a background picture.
@@ -243,13 +291,26 @@ def make_palette(pixels, light_text, overlay=(0, 0, 0), dim=0.0, opts=None,
             sr = _pct(strip, 0.85) if light_text else _pct(strip, 0.15)
             r = max(r, sr) if light_text else min(r, sr)
         return sh, r
+    theme_L, theme_C, theme_h = _theme_colour(pixels, vivid)
+    surf_c = hl_c = None
+    if o.get("pal_surface"):
+        sL, sC, sh = (to_oklch(_hex_rgb(o["pal_color2"]))
+                      if valid_color(o.get("pal_color2"))
+                      else (theme_L, theme_C, theme_h))
+        surf_c, hl_c = surface_colours(
+            sC, sh, light_text,
+            _num(o.get("pal_surface_amount"), 0.0, 1.0, 0.4))
+        if panel:               # the text on the panel sits on this surface
+            panel = (surf_c, panel[1])
     shown, ref = refs(dim)
     dim_used = dim
     if o.get("pal_auto_dim"):          # darken (or lighten) only as needed
         end = luminance((ext * 255,) * 3)
         d = dim
-        while contrast(end, ref) < mc and d < AUTO_DIM_MAX:
-            d = min(AUTO_DIM_MAX, d + 0.025)
+        want = mc if light_text else mc * LIGHT_HEADROOM
+        top = AUTO_DIM_MAX if light_text else AUTO_DIM_MAX_LIGHT
+        while contrast(end, ref) < want and d < top:
+            d = min(top, d + 0.025)
             shown, ref = refs(d)
             dim_used = d
     bgmean = tuple(sum(p[i] for p in shown) / len(shown) for i in range(3))
@@ -262,16 +323,19 @@ def make_palette(pixels, light_text, overlay=(0, 0, 0), dim=0.0, opts=None,
                 return rgb
         return from_oklch(ext, C, h)
 
-    theme_L, theme_C, theme_h = _theme_colour(pixels, vivid)
     # colour 2: the theme colour, only lightened/darkened as far as needed
-    t2 = max(4.5, mc - 2.0)
+    t2 = max(4.5, mc - 2.0) if light_text else 4.5
     c2 = readable(theme_L, theme_C, theme_h, t2)
     # colour 3: a tint of colour 2 (further to the text side, softer)
     L2, C2, h2 = to_oklch(c2)
-    c3 = from_oklch(L2 + (ext - L2) * 0.40, C2 * 0.55, h2)
+    if light_text:
+        c3 = from_oklch(L2 + (ext - L2) * 0.40, C2 * 0.55, h2)
+    else:      #  dark text: a small step and most of the colour kept
+        c3 = from_oklch(L2 + (ext - L2) * 0.12, C2 * 0.90, h2)
     # colour 1: as readable as possible, leaning a little to the theme hue
-    start = 0.97 if light_text else 0.10
-    c1 = readable(start, min(theme_C, 0.07) * tint, theme_h, mc)
+    start = 0.97 if light_text else 0.24
+    c1 = readable(start, min(theme_C, 0.07) * tint, theme_h,
+                  mc if light_text else min(mc, 6.0))
     best = from_oklch(ext, 0.0, 0.0)
     if contrast(luminance(c1), ref) < mc and \
             contrast(luminance(best), ref) > contrast(luminance(c1), ref):
@@ -291,11 +355,14 @@ def make_palette(pixels, light_text, overlay=(0, 0, 0), dim=0.0, opts=None,
         dimc = rgb
         if contrast(luminance(rgb), ref) >= dmc:
             break
-    return {"c1": out[0], "c2": out[1], "c3": out[2], "dim": to_hex(dimc),
+    res = {"c1": out[0], "c2": out[1], "c3": out[2], "dim": to_hex(dimc),
             "contrast1": contrast(luminance(_hex_rgb(out[0])), ref),
             "contrast2": contrast(luminance(_hex_rgb(out[1])), ref),
             "contrast_dim": contrast(luminance(dimc), ref),
             "wanted": mc, "dim_used": dim_used}
+    if surf_c is not None:
+        res["surf"], res["hl"] = to_hex(surf_c), to_hex(hl_c)
+    return res
 
 
 def palette(pixels, overlay=(0, 0, 0), dim=0.0):
@@ -330,12 +397,36 @@ def new_item(kind):
     it = {"type": kind, "x": x, "y": y, "anchor": DEFAULT_ANCHOR,
           "font": "", "color": ""}
     it.update(ITEM_DEFAULTS[kind])
-    if kind == "vclock":              # date: left edge, icons: right edge
+    if kind == "statusbar":           # date: left edge, icons: right edge
         it["danchor"], it["sanchor"] = "left", "right"
-    if kind == "vclock":              # hours: palette colour 1, the rest:
+        it["font"] = "Comfortaa"      # palette colour 2, font Comfortaa
+        it["color"] = "auto2"
+    if kind == "vclock":              # hours: palette colour 1, minutes:
         it["font"] = "Comfortaa"      # palette colour 2, font Comfortaa
         it["color"] = "auto1"
     return it
+
+
+ITEM_ID = re.compile(r"[0-9]|1[01]|n[0-9a-f]{8}")
+
+
+def new_item_id():
+    """Id of an item the user adds. Random, so that it is never the
+    id of a removed item (whose saved look would come back with it)."""
+    return "n" + os.urandom(4).hex()
+
+
+def _set_id(it, items):
+    """Keep the item's id; an item without one (saved before ids)
+    gets its list position, which is what welcome_<N> looks were saved under.
+    The same input always gives the same ids (greeter and settings agree)."""
+    used = {i["id"] for i in items}
+    if it.get("id") and it["id"] not in used:
+        return
+    n = len(items)
+    if str(n) in used:
+        n = next(k for k in range(MAX_ITEMS) if str(k) not in used)
+    it["id"] = str(n)
 
 
 def clean_item(d):
@@ -350,6 +441,9 @@ def clean_item(d):
            "anchor": anchor_of(d.get("anchor")),
            "font": _text(d.get("font"), 80),
            "color": d.get("color") if valid_item_color(d.get("color")) else ""}
+    iid = d.get("id")
+    if isinstance(iid, str) and ITEM_ID.fullmatch(iid):
+        out["id"] = iid
     for key, dv in ITEM_DEFAULTS[kind].items():
         v = d.get(key, dv)
         if isinstance(dv, bool):
@@ -369,11 +463,44 @@ def clean_item(d):
             out[key] = v if v in ("c", "f") else "c"
         elif key == "text":
             out[key] = _text(v, 400, keep_newlines=True)
+        elif key == "quotes":
+            out[key] = _text(v, 4000, keep_newlines=True)
+        elif key == "week_start":
+            out[key] = v if v in ("mon", "sun") else "mon"
         else:
             out[key] = _text(v, 120)
-    if kind == "vclock":     # the date and the icons have their own anchors
+    if kind == "statusbar":  # the date and the icons have their own anchors
         out["danchor"] = anchor_of(d.get("danchor"), "left")
         out["sanchor"] = anchor_of(d.get("sanchor"), "right")
+    return out
+
+
+# keys that the vertical clock had before 1.1 (it then also held the date
+# and the battery / Wi-Fi icons, which are now the "statusbar" item)
+OLD_VCLOCK_STATUS_KEYS = ("show_date", "show_status", "date_format",
+                          "date_size", "status_size", "dx", "dy", "sx", "sy",
+                          "danchor", "sanchor")
+
+
+def split_old_vclock(data):
+    """Settings saved before 1.1 have the date and the icons inside the
+    vertical clock. Returns the list with a "statusbar" item added right
+    after such a clock (same date / icon settings, positions, anchors and
+    colour as before), so a saved look does not change."""
+    if any(isinstance(d, dict) and d.get("type") == "statusbar"
+           for d in data):
+        return data
+    out = []
+    for d in data:
+        out.append(d)
+        if (isinstance(d, dict) and d.get("type") == "vclock"
+                and any(k in d for k in OLD_VCLOCK_STATUS_KEYS)
+                and (d.get("show_date", True) or d.get("show_status", True))):
+            sb = {k: d[k] for k in OLD_VCLOCK_STATUS_KEYS if k in d}
+            sb["type"] = "statusbar"
+            sb["font"] = d.get("font", "")
+            sb["color"] = d.get("color2", "auto2")
+            out.append(sb)
     return out
 
 
@@ -388,6 +515,7 @@ def parse_items(raw):
         return None
     if not isinstance(data, list):
         return None
+    data = split_old_vclock(data)
     items, seen = [], set()
     for d in data[:MAX_ITEMS]:
         it = clean_item(d)
@@ -397,6 +525,7 @@ def parse_items(raw):
             if it["type"] in seen:
                 continue
             seen.add(it["type"])
+        _set_id(it, items)
         items.append(it)
     return items
 
@@ -407,10 +536,11 @@ def dump_items(items):
 
 
 def legacy_items(get):
-    """The welcome screen of a new install (nothing saved yet): only the
-    vertical clock. (Old 'clock screen' settings are no longer carried over;
+    """The welcome screen of a new install (nothing saved yet): the
+    vertical clock and the status bar (date, icons). (Old 'clock screen' settings are no longer carried over;
     get(key, default) is kept so callers need no change.)"""
-    return [clean_item(new_item("vclock"))]
+    return parse_items(json.dumps([new_item("vclock"),
+                                   new_item("statusbar")]))
 
 
 def _old_legacy_items(get):
@@ -441,9 +571,46 @@ PANEL_TYPES = ("hostname", "clock", "layout", "session", "battery", "wifi",
 PANEL_ONLY_ONE = tuple(t for t in PANEL_TYPES if t != "text")
 MAX_PANEL = 16
 ALIGNS = ("left", "center", "right")
+#  root PIN is off unless this root-owned file exists (Developer mode)
+ROOT_PIN_FLAG = "/etc/lightdm/gdm-ui-greeter-root-pin"
+
+#  size and colour of each login-screen text.
+# key: (label in settings, CSS selector, has its own size)
+# size in pt (0 = default), colour "" (default), "#rrggbb" or "auto1..3".
+# Keys in the config: text_<key>_size, text_<key>_color. Later rows win.
+TEXT_STYLES = {
+    "panel": (_("All panel text"), ".gu-panel label, .gu-panel button label", True),
+    "hostname": (_("Hostname"), ".gu-panel label.gu-t-host", True),
+    "layout": (_("Keyboard layout"), ".gu-panel button.gu-t-layout label", True),
+    "session": (_("Desktop environment"), ".gu-panel button.gu-t-session label, "
+                ".gu-panel label.gu-t-session", True),
+    "battery": (_("Battery level"), ".gu-panel label.gu-t-bat", True),
+    "name": (_("Name under the picture"), ".gu-name", True),
+    "welcome": (_("Welcome text"), ".gu-welcome", True),
+    "entry": (_("Text in the password box"), ".gu-entry, .gu-entry placeholder", True),
+    "msg": (_("Hint under the box"), ".gu-msg", True),
+    "error": (_("Error message"), ".gu-msg.gu-error", True),
+    "userlist": (_("User names"), ".gu-user-row label", True),
+    "userlist_active": (_("Selected user name"), ".gu-user-row.gu-active label, "
+                        ".gu-user-row:hover label", True),
+    "other": (_("'User name not listed?'"), ".gu-other label", True),
+    "keys": (_("Keypad digits and signs"), ".gu-key.gu-num label, .gu-del", False),
+    "method": (_("'Login methods' button"), ".gu-key.gu-method label", False),
+    "menus": (_("Menus"), "menu menuitem, menu menuitem label", True),
+    "tooltips": (_("Tooltips"), "tooltip label", True),
+    "weather_sub": (_("Weather: condition and city"), ".gu-wtext", True),
+    "news_source": (_("News: source name"), ".gu-news2", True),
+}
+TEXT_DEFAULTS = {}
+for _k, _v in TEXT_STYLES.items():
+    TEXT_DEFAULTS["text_%s_color" % _k] = ""
+    if _v[2]:
+        TEXT_DEFAULTS["text_%s_size" % _k] = 0
+
 PANEL_DEFAULTS = {
-    "clock": {"format": "%a %d %b  %H:%M", "font": "", "color": ""},
-    "text": {"text": "Text", "font": "", "color": ""},
+    "clock": {"format": "%a %d %b  %H:%M", "font": "", "color": "",
+              "size": 0},          #  size in pt, 0 = default
+    "text": {"text": "Text", "font": "", "color": "", "size": 0},
 }
 CLOCK_PRESETS = (
     ("%a %d %b  %H:%M", "Day, date, time (Sun 13 Dec  19:05)"),
@@ -474,6 +641,11 @@ def clean_panel_item(d):
         v = d.get(key, dv)
         if key == "color":
             out[key] = v if valid_color(v) else ""
+        elif key == "size":
+            try:
+                out[key] = max(0, min(96, int(v)))
+            except (TypeError, ValueError):
+                out[key] = 0
         elif key == "text":
             out[key] = _text(v, 120)
         elif key == "format":
@@ -653,3 +825,325 @@ def load_layout_table():
     except (OSError, ValueError):
         pass
     return {"system": [list(p) for p in read_system_layouts()], "users": {}}
+
+
+# ---------------------------------------------------------------------------
+# Options of the loading animation (shown after a good password).
+# Every style has its own options. One option = (name, label, low, high, step,
+# digits, default). A default with digits 0 is a whole number, otherwise a
+# decimal number. The config key of an option is "anim_<style>_<name>".
+# The defaults draw exactly what the animations always looked like.
+# ---------------------------------------------------------------------------
+_SPEED = ("speed", _("Speed (1 = normal)"), 0.2, 4.0, 0.1, 1, 1.0)
+
+ANIM_OPTIONS = {
+    "arc": [_SPEED,
+            ("radius", _("Radius (px)"), 6, 30, 1, 0, 20),
+            ("thick", _("Line thickness (px)"), 1, 10, 1, 0, 4),
+            ("length", _("Length of the arc (degrees)"), 20, 340, 5, 0, 99)],
+    "ring": [_SPEED,
+             ("radius", _("Radius (px)"), 6, 30, 1, 0, 20),
+             ("thick", _("Line thickness (px)"), 1, 10, 1, 0, 4),
+             ("tail", _("Length of the tail (degrees)"), 30, 340, 5, 0, 149)],
+    "dots": [_SPEED,
+             ("count", _("Number of dots"), 3, 16, 1, 0, 8),
+             ("radius", _("Radius of the circle (px)"), 6, 30, 1, 0, 18),
+             ("dot", _("Dot size (px)"), 2, 20, 1, 0, 8)],
+    "orbit": [_SPEED,
+              ("count", _("Number of dots"), 1, 8, 1, 0, 3),
+              ("radius", _("Radius of the orbit (px)"), 6, 30, 1, 0, 18),
+              ("dot", _("Dot size (px)"), 2, 20, 1, 0, 9)],
+    "bounce": [_SPEED,
+               ("count", _("Number of dots"), 2, 7, 1, 0, 3),
+               ("gap", _("Space between the dots (px)"), 6, 30, 1, 0, 17),
+               ("height", _("Jump height (px)"), 4, 30, 1, 0, 12),
+               ("dot", _("Dot size (px)"), 4, 20, 1, 0, 10)],
+    "bars": [_SPEED,
+             ("count", _("Number of bars"), 3, 9, 1, 0, 5),
+             ("gap", _("Space between the bars (px)"), 4, 20, 1, 0, 10),
+             ("width", _("Bar thickness (px)"), 2, 12, 1, 0, 5),
+             ("height", _("Highest bar (px)"), 10, 44, 1, 0, 28)],
+    "ripple": [_SPEED,
+               ("rings", _("Number of ripples"), 1, 5, 1, 0, 2),
+               ("radius", _("Biggest radius (px)"), 12, 44, 1, 0, 30),
+               ("thick", _("Line thickness (px)"), 1, 8, 0.5, 1, 2.5)],
+    "pulse": [_SPEED,
+              ("rmin", _("Smallest radius (px)"), 2, 30, 1, 0, 10),
+              ("rmax", _("Biggest radius (px)"), 6, 40, 1, 0, 22)],
+    "dual": [_SPEED,
+             ("outer", _("Outer radius (px)"), 8, 30, 1, 0, 20),
+             ("inner", _("Inner radius (px)"), 4, 28, 1, 0, 12),
+             ("thick", _("Line thickness (px)"), 1, 8, 0.5, 1, 3.5),
+             ("length", _("Length of the arcs (degrees)"), 20, 340, 5, 0, 108)],
+    "infinity": [_SPEED,
+                 ("width", _("Width of the figure 8 (px)"), 10, 34, 1, 0, 22),
+                 ("trail", _("Length of the trail (dots)"), 5, 40, 1, 0, 16),
+                 ("dot", _("Biggest dot size (px)"), 3, 16, 1, 0, 9)],
+    "grid": [_SPEED,
+             ("size", _("Dots per row (and column)"), 2, 6, 1, 0, 3),
+             ("gap", _("Space between the dots (px)"), 6, 22, 1, 0, 13),
+             ("dot", _("Biggest dot size (px)"), 3, 16, 1, 0, 10)],
+    "squares": [_SPEED,
+                ("side", _("Square size (px)"), 4, 24, 1, 0, 12),
+                ("dist", _("Distance from the middle (px)"), 4, 20, 1, 0, 8)],
+    "clock": [_SPEED,
+              ("radius", _("Radius (px)"), 8, 30, 1, 0, 21),
+              ("thick", _("Line thickness (px)"), 1, 8, 1, 0, 3)],
+}
+ANIM_DEFAULTS = {}
+ANIM_RANGES = {}
+for _style, _opts in ANIM_OPTIONS.items():
+    for _n, _lbl, _lo, _hi, _st, _dg, _df in _opts:
+        ANIM_DEFAULTS["anim_%s_%s" % (_style, _n)] = _df
+        ANIM_RANGES["anim_%s_%s" % (_style, _n)] = (_lo, _hi, _dg)
+
+
+def anim_values(style, get):
+    """{option name: value} of one style; get(key) gives the config value."""
+    return {o[0]: get("anim_%s_%s" % (style, o[0]))
+            for o in ANIM_OPTIONS.get(style, [])}
+
+
+# ---------------------------------------------------------------- fingerprint
+FP_COLOURS = {"ok": (0.47, 0.87, 0.52), "fail": (0.96, 0.42, 0.42),
+              "scan": (1.0, 1.0, 1.0), "idle": (1.0, 1.0, 1.0)}
+
+
+def symbol_style(dark, plate=None, hue=None):
+    """Colours of the status symbol (fingerprint / face / key).
+    plate = tinted surface (0-255) or None, hue = theme colour (0-255) or
+    None. Red is never tinted: it stays the "not matched" colour, and a
+    reddish theme colour is not used for the other states."""
+    if plate is None:
+        plate = (0, 0, 0) if dark else (255, 255, 255)
+    end = (255, 255, 255) if dark else (17, 17, 17)
+    ink = None
+    if hue is not None:
+        h, s, _v = colorsys.rgb_to_hsv(*[x / 255.0 for x in hue[:3]])
+        if not (s > 0.2 and (h < 0.06 or h > 0.90)):
+            ink = tuple(float(x) for x in hue[:3])
+            for _i in range(10):        # readable on the plate
+                if contrast(luminance(ink), luminance(plate)) >= 4.5:
+                    break
+                ink = tuple(a * 0.8 + b * 0.2 for a, b in zip(ink, end))
+
+    def unit(t):
+        return tuple(x / 255.0 for x in t)
+    base = unit(ink or end)
+    ok = base if ink else ((0.47, 0.87, 0.52) if dark else (0.07, 0.48, 0.22))
+    return {"plate": unit(plate), "idle": base, "scan": base, "ok": ok,
+            "fail": (0.96, 0.42, 0.42) if dark else (0.75, 0.10, 0.12),
+            "line": base if ink else ((0.55, 0.92, 1.0) if dark
+                                    else (0.10, 0.45, 0.85)),
+            "min_alpha": 0.0 if dark else 0.65}
+
+
+def draw_face(cr, w, h, state, t, shape="round", alpha=0.35, style=None):
+    """The face symbol, same plate and states as the fingerprint one (idle,
+    scan, ok, fail). t = seconds since the state began. Pure cairo."""
+    s = min(w, h)
+    cx, cy = w / 2.0, h / 2.0
+    if state == "fail" and t < 0.5:                      # short shake
+        cx += math.sin(t * 50.0) * s * 0.06 * (1.0 - t / 0.5)
+    r = s * 0.46
+    col = {"ok": (0.30, 0.82, 0.45), "fail": (0.93, 0.33, 0.31)}.get(state, (1.0, 1.0, 1.0))
+    if style:
+        col = style.get(state, style["idle"])
+    cr.new_path()
+    if shape == "round":
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+    else:
+        q = r * 0.35
+        for x, y, a in ((cx + r - q, cy - r + q, -0.5), (cx + r - q, cy + r - q, 0),
+                        (cx - r + q, cy + r - q, 0.5), (cx - r + q, cy - r + q, 1.0)):
+            cr.arc(x, y, q, a * math.pi, (a + 0.5) * math.pi)
+        cr.close_path()
+    cr.set_source_rgba(*(style["plate"] + (max(alpha, style["min_alpha"]),) if style
+                          else (0, 0, 0, alpha)))
+    cr.fill()
+    cr.set_line_width(max(1.5, s * 0.035))
+    cr.set_line_cap(1)
+    cr.set_source_rgba(col[0], col[1], col[2], 0.95)
+    k, q = r * 0.62, r * 0.24                            # the four corners
+    for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        cr.move_to(cx + dx * k, cy + dy * (k - q))
+        cr.line_to(cx + dx * k, cy + dy * k)
+        cr.line_to(cx + dx * (k - q), cy + dy * k)
+        cr.stroke()
+    for dx in (-1, 1):                                   # eyes
+        cr.new_path()
+        cr.arc(cx + dx * r * 0.22, cy - r * 0.15, max(1.0, s * 0.025), 0, 2 * math.pi)
+        cr.fill()
+    up = -1 if state == "fail" else 1                    # smile / frown
+    cr.move_to(cx - r * 0.24, cy + r * 0.22)
+    cr.curve_to(cx - r * 0.1, cy + r * (0.22 + 0.16 * up), cx + r * 0.1,
+                cy + r * (0.22 + 0.16 * up), cx + r * 0.24, cy + r * 0.22)
+    cr.stroke()
+    if state == "scan":                                  # a line going down and up
+        y = cy + math.sin(t * 2.6) * k * 0.85
+        cr.set_source_rgba(*(style["line"] if style else (0.45, 0.75, 1.0)), 0.9)
+        cr.move_to(cx - k * 0.85, y)
+        cr.line_to(cx + k * 0.85, y)
+        cr.stroke()
+
+
+def draw_fingerprint(cr, w, h, state, t, shape="round", alpha=0.35, style=None):
+    """The fingerprint symbol: a round or rounded-box plate, ridges drawn as
+    arcs, and a small animation per state (idle, scan, ok, fail). t = seconds
+    since the state began. Pure cairo, so the greeter and the settings share it."""
+    s = min(w, h)
+    cx, cy = w / 2.0, h / 2.0
+    if state == "fail" and t < 0.5:
+        cx += math.sin(t * 40) * s * 0.04 * (1 - t / 0.5)
+    r = s / 2.0 - 3
+    rad = r if shape == "round" else s * 0.22
+
+    def plate(grow=0.0):
+        a, x0, y0, x1, y1 = rad + grow, cx - r - grow, cy - r - grow, cx + r + grow, cy + r + grow
+        cr.new_sub_path()
+        cr.arc(x1 - a, y0 + a, a, -math.pi / 2, 0)
+        cr.arc(x1 - a, y1 - a, a, 0, math.pi / 2)
+        cr.arc(x0 + a, y1 - a, a, math.pi / 2, math.pi)
+        cr.arc(x0 + a, y0 + a, a, math.pi, 1.5 * math.pi)
+        cr.close_path()
+    colours = style or FP_COLOURS
+    col = colours.get(state, colours["idle"])
+    plate()
+    cr.set_source_rgba(*(style["plate"] + (max(alpha, style["min_alpha"]),) if style
+                          else (0, 0, 0, alpha)))
+    cr.fill_preserve()
+    cr.set_source_rgba(col[0], col[1], col[2], 0.35 if state in ("idle", "scan") else 0.9)
+    cr.set_line_width(max(1.5, s * 0.025))
+    cr.stroke()
+    u = s * 0.075
+    ridge = 0.62 + 0.18 * math.sin(t * 2.2) if state == "idle" else 0.95
+    cr.set_line_cap(1)
+    cr.set_line_width(max(1.6, s * 0.034))
+    oy = cy + s * 0.03
+    for k in range(1, 6):
+        rk = k * u
+        cr.set_source_rgba(col[0], col[1], col[2], ridge)
+        cr.new_sub_path()
+        cr.arc(cx, oy, rk, math.pi * (1.0 + 0.07 * k), math.pi * (2.0 - 0.05 * k))
+        cr.stroke()
+        if k % 2:                                   # the lower ridges
+            for a0, a1 in ((0.04, 0.42), (0.58, 0.96)):
+                cr.new_sub_path()
+                cr.arc(cx, oy, rk, math.pi * a0, math.pi * a1)
+                cr.stroke()
+    cr.set_source_rgba(col[0], col[1], col[2], ridge)
+    cr.move_to(cx, oy - u * 0.2)
+    cr.line_to(cx, oy + u * 0.9)
+    cr.stroke()
+    if state == "scan":                             # the scanning line
+        cr.save()
+        plate()
+        cr.clip()
+        y = cy + math.sin(t * 3.2) * s * 0.30
+        cr.set_source_rgba(*(style["line"] if style else (0.55, 0.92, 1.0)), 0.9)
+        cr.set_line_width(max(2.0, s * 0.03))
+        cr.move_to(cx - r, y)
+        cr.line_to(cx + r, y)
+        cr.stroke()
+        cr.restore()
+    if state == "ok":                               # ring grows, tick appears
+        k = min(1.0, t / 0.6)
+        plate(r * 0.3 * k)
+        cr.set_source_rgba(col[0], col[1], col[2], 0.8 * (1 - k))
+        cr.set_line_width(max(1.5, s * 0.025))
+        cr.stroke()
+        p = min(1.0, max(0.0, (t - 0.1) / 0.3))
+        if p > 0:
+            pts = [(cx - s * 0.16, cy + s * 0.02), (cx - s * 0.04, cy + s * 0.14),
+                   (cx + s * 0.18, cy - s * 0.12)]
+            cr.set_source_rgba(col[0], col[1], col[2], 1.0)
+            cr.set_line_width(max(2.5, s * 0.06))
+            cr.set_line_join(1)
+            cr.move_to(*pts[0])
+            seg = p * 2
+            if seg <= 1:
+                cr.line_to(pts[0][0] + (pts[1][0] - pts[0][0]) * seg,
+                           pts[0][1] + (pts[1][1] - pts[0][1]) * seg)
+            else:
+                cr.line_to(*pts[1])
+                q = seg - 1
+                cr.line_to(pts[1][0] + (pts[2][0] - pts[1][0]) * q,
+                           pts[1][1] + (pts[2][1] - pts[1][1]) * q)
+            cr.stroke()
+
+
+def draw_key(cr, w, h, state, t, shape="round", alpha=0.35, style=None):
+    """The security key symbol: same plate and states as the fingerprint one
+    (idle, scan, ok, fail). t = seconds since the state began."""
+    s = min(w, h)
+    cx, cy = w / 2.0, h / 2.0
+    if state == "fail" and t < 0.5:                      # short shake
+        cx += math.sin(t * 40) * s * 0.04 * (1 - t / 0.5)
+    r = s / 2.0 - 3
+    a = r if shape == "round" else s * 0.22
+    colours = style or FP_COLOURS
+    col = colours.get(state, colours["idle"])
+
+    def box(x0, y0, x1, y1, rad):
+        cr.new_sub_path()
+        cr.arc(x1 - rad, y0 + rad, rad, -math.pi / 2, 0)
+        cr.arc(x1 - rad, y1 - rad, rad, 0, math.pi / 2)
+        cr.arc(x0 + rad, y1 - rad, rad, math.pi / 2, math.pi)
+        cr.arc(x0 + rad, y0 + rad, rad, math.pi, 1.5 * math.pi)
+        cr.close_path()
+    box(cx - r, cy - r, cx + r, cy + r, a)
+    cr.set_source_rgba(*(style["plate"] + (max(alpha, style["min_alpha"]),) if style
+                          else (0, 0, 0, alpha)))
+    cr.fill_preserve()
+    cr.set_source_rgba(col[0], col[1], col[2], 0.35 if state in ("idle", "scan") else 0.9)
+    cr.set_line_width(max(1.5, s * 0.025))
+    cr.stroke()
+    cr.set_line_cap(1)
+    cr.set_line_width(max(1.6, s * 0.034))
+    cr.set_source_rgba(col[0], col[1], col[2], 0.95)
+    box(cx - s * 0.12, cy - s * 0.10, cx + s * 0.12, cy + s * 0.30, s * 0.05)  # body
+    cr.stroke()
+    box(cx - s * 0.07, cy - s * 0.28, cx + s * 0.07, cy - s * 0.10, s * 0.015)  # plug
+    cr.stroke()
+    pulse = 0.5 + 0.5 * math.sin(t * 5) if state == "scan" else 1.0
+    cr.set_source_rgba(col[0], col[1], col[2], 0.35 + 0.65 * pulse)
+    cr.new_sub_path()
+    cr.arc(cx, cy + s * 0.10, s * 0.05, 0, 2 * math.pi)     # the touch spot
+    cr.fill()
+
+
+# ----------------  theme cycle ----------------
+def parse_hhmm(text):
+    """"HH:MM" as minutes after midnight, or None."""
+    m = re.match(r"^\s*(\d{1,2}):(\d{2})\s*$", str(text))
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        return None
+    return int(m.group(1)) * 60 + int(m.group(2))
+
+
+def cycle_times(items, day_start, night_start, use_sun, day=None):
+    """(light from, dark from) as "HH:MM". With use_sun: today's
+    sunrise and sunset at the place of the Sunrise item, if it has one."""
+    if use_sun:
+        for it in items or []:
+            if it.get("type") == "sun":
+                times = gdmui_widgets.sun_times(
+                    day or datetime.date.today(), it["lat"], it["lon"])
+                if times:
+                    return tuple(time.strftime("%H:%M", time.localtime(t))
+                                 for t in times)
+    return day_start, night_start
+
+
+def theme_now(day_start, night_start, now=None):
+    """"light" from day_start until night_start, else "dark". now: minutes
+    after midnight (default: the computer's clock). Unusable or equal
+    times fall back to 06:00 / 18:00."""
+    a, b = parse_hhmm(day_start), parse_hhmm(night_start)
+    if a is None or b is None or a == b:
+        a, b = 6 * 60, 18 * 60
+    if now is None:
+        t = time.localtime()
+        now = t.tm_hour * 60 + t.tm_min
+    day = a <= now < b if a < b else (now >= a or now < b)
+    return "light" if day else "dark"

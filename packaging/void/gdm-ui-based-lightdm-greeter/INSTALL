@@ -1,0 +1,6 @@
+case "${ACTION}" in
+post)
+    if [ "${UPDATE}" = yes ]; then /usr/lib/gdm-ui-greeter/gdm-ui-greeter-setup upgrade
+    else /usr/lib/gdm-ui-greeter/gdm-ui-greeter-setup; fi
+    ;;
+esac

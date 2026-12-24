@@ -5,7 +5,7 @@
 %global _python_bytecompile_extra 0
 
 Name:           gdm-ui-based-lightdm-greeter
-Version:        %{?ver}%{!?ver:1.0}
+Version:        %{?ver}%{!?ver:1.1}
 Release:        1%{?dist}
 Summary:        GDM-style LightDM greeter that stays light on resources
 License:        MIT AND OFL-1.1
@@ -30,8 +30,13 @@ Requires:       /usr/bin/xsetroot
 Requires:       (picom or xcompmgr)
 Recommends:     xorg-x11-server-Xephyr
 Recommends:     alsa-utils
+Recommends:     procps-ng
+Suggests:       v4l-utils
 Suggests:       onboard
 Suggests:       orca
+Suggests:       fprintd-pam
+Suggests:       pam-u2f
+Suggests:       pamu2fcfg
 
 %description
 A LightDM greeter with a large avatar, a welcome screen and a clean top
@@ -48,57 +53,25 @@ replace LightDM's default greeter, "sudo gdm-ui-greeter-restore" to go back
 and "sudo gdm-ui-greeter-uninstall" to remove everything.
 
 %prep
-cp -r %{srcdir}/LICENSE %{srcdir}/README.md %{srcdir}/examples .
 
 %build
 # nothing to compile
 
 %install
-S=%{srcdir}
-install -Dm755 $S/src/gdm-ui-greeter            %{buildroot}%{_bindir}/gdm-ui-greeter
-install -Dm755 $S/src/gdm-ui-greeter-settings   %{buildroot}%{_bindir}/gdm-ui-greeter-settings
-install -Dm755 $S/src/gdm-ui-greeter-activate   %{buildroot}%{_bindir}/gdm-ui-greeter-activate
-install -Dm755 $S/src/gdm-ui-greeter-restore    %{buildroot}%{_bindir}/gdm-ui-greeter-restore
-install -Dm755 $S/src/gdm-ui-greeter-test       %{buildroot}%{_bindir}/gdm-ui-greeter-test
-install -Dm755 $S/src/gdm-ui-greeter-uninstall  %{buildroot}%{_bindir}/gdm-ui-greeter-uninstall
-L=%{buildroot}/usr/lib/gdm-ui-greeter
-install -Dm755 $S/src/gdm-ui-greeter-apply      $L/gdm-ui-greeter-apply
-install -Dm755 $S/src/gdm-ui-greeter-hw         $L/gdm-ui-greeter-hw
-install -Dm755 $S/src/gdm-ui-greeter-setup      $L/gdm-ui-greeter-setup
-install -Dm755 $S/src/gdm-ui-greeter-deps       $L/gdm-ui-greeter-deps
-install -Dm755 $S/src/gdm-ui-greeter-userstore  $L/gdm-ui-greeter-userstore
-install -Dm755 $S/src/gdm-ui-greeter-session-cursor    $L/gdm-ui-greeter-session-cursor
-install -Dm755 $S/src/gdm-ui-greeter-session-cursor.py $L/gdm-ui-greeter-session-cursor.py
-install -Dm644 $S/src/gdmuicommon.py            $L/gdmuicommon.py
-install -Dm644 $S/src/gdm-ui-greeter-cursor.desktop   %{buildroot}%{_sysconfdir}/xdg/autostart/gdm-ui-greeter-cursor.desktop
-install -Dm644 $S/src/gdm-ui-greeter-firstrun.desktop %{buildroot}%{_sysconfdir}/xdg/autostart/gdm-ui-greeter-firstrun.desktop
-install -Dm644 $S/src/gdm-ui-greeter.desktop          %{buildroot}%{_datadir}/xgreeters/gdm-ui-greeter.desktop
-install -Dm644 $S/src/gdm-ui-greeter-settings.desktop %{buildroot}%{_datadir}/applications/gdm-ui-greeter-settings.desktop
-install -Dm644 $S/src/org.gdmuigreeter.userstore.policy %{buildroot}%{_datadir}/polkit-1/actions/org.gdmuigreeter.userstore.policy
-install -Dm644 $S/src/org.gdmuigreeter.uninstall.policy %{buildroot}%{_datadir}/polkit-1/actions/org.gdmuigreeter.uninstall.policy
-for f in $S/fonts/*.ttf $S/fonts/OFL-*.txt; do
-    install -Dm644 "$f" %{buildroot}%{_datadir}/fonts/gdm-ui-greeter/$(basename "$f")
-done
-install -Dm644 $S/assets/default-forest.jpg %{buildroot}%{_datadir}/gdm-ui-greeter/background/default-forest.jpg
+sh %{srcdir}/install.sh %{buildroot}
 
 %files
-%license LICENSE
-%doc README.md examples/custom-animation-example.py
-%{_bindir}/gdm-ui-greeter
-%{_bindir}/gdm-ui-greeter-settings
-%{_bindir}/gdm-ui-greeter-activate
-%{_bindir}/gdm-ui-greeter-restore
-%{_bindir}/gdm-ui-greeter-test
-%{_bindir}/gdm-ui-greeter-uninstall
+%license %{_datadir}/licenses/%{name}/LICENSE
+%{_datadir}/doc/%{name}/
+%{_bindir}/gdm-ui-greeter*
 /usr/lib/gdm-ui-greeter/
 %{_sysconfdir}/xdg/autostart/gdm-ui-greeter-cursor.desktop
 %{_sysconfdir}/xdg/autostart/gdm-ui-greeter-firstrun.desktop
 %{_datadir}/xgreeters/gdm-ui-greeter.desktop
 %{_datadir}/applications/gdm-ui-greeter-settings.desktop
-%{_datadir}/polkit-1/actions/org.gdmuigreeter.userstore.policy
-%{_datadir}/polkit-1/actions/org.gdmuigreeter.uninstall.policy
+%{_datadir}/polkit-1/actions/org.gdmuigreeter.*.policy
 %{_datadir}/fonts/gdm-ui-greeter/
-%{_datadir}/gdm-ui-greeter/background/default-forest.jpg
+%{_datadir}/gdm-ui-greeter/
 
 %post
 if [ "$1" -gt 1 ]; then
@@ -109,6 +82,8 @@ fi
 
 %preun
 if [ "$1" -eq 0 ]; then
+    /usr/lib/gdm-ui-greeter/gdm-ui-greeter-pin disable || :
+    for h in fp face key; do /usr/lib/gdm-ui-greeter/gdm-ui-greeter-$h disable-all || :; done
     # never leave LightDM pointing at a greeter that is about to disappear
     if [ -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf ]; then
         rm -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf
@@ -121,7 +96,7 @@ exit 0
 
 %postun
 if [ "$1" -eq 0 ]; then
-    rm -f /etc/sudoers.d/gdm-ui-greeter /etc/lightdm/gdm-ui-greeter.conf
+    rm -f /etc/sudoers.d/gdm-ui-greeter /etc/lightdm/gdm-ui-greeter.conf /etc/lightdm/gdm-ui-greeter-style.json /etc/lightdm/gdm-ui-greeter-root-pin
     rm -rf /var/lib/gdm-ui-greeter /usr/share/gdm-ui-greeter
     LH=$(getent passwd lightdm 2>/dev/null | cut -d: -f6)
     for d in "$LH/.cache/gdm-ui-greeter" /root/.config/gdm-ui-greeter \
@@ -135,5 +110,8 @@ fi
 exit 0
 
 %changelog
+* Wed Dec 23 2026 Muhammad Muminul Hasan <mumindk09@gmail.com> - 1.1-1
+- Version 1.1
+
 * Sat Dec 19 2026 Muhammad Muminul Hasan <mumindk09@gmail.com> - 1.0-1
 - First release

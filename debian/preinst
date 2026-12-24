@@ -1,0 +1,17 @@
+#!/bin/sh
+# First thing on every install / upgrade: LightDM must be on the computer.
+# This greeter runs inside LightDM and cannot work without it. (The package
+# also has "Pre-Depends: lightdm", so apt installs LightDM before this runs;
+# this check is the safety net for "dpkg -i" and unusual setups.)
+set -e
+case "$1" in
+install|upgrade)
+    if ! dpkg-query -W -f='${Status}' lightdm 2>/dev/null | grep -q "install ok installed"; then
+        echo "gdm-ui-based-lightdm-greeter: LightDM is not installed." >&2
+        echo "This greeter is built on LightDM and does not work without it." >&2
+        echo "Install it first:  sudo apt install lightdm lightdm-gtk-greeter" >&2
+        exit 1
+    fi
+    ;;
+esac
+exit 0

@@ -1,0 +1,17 @@
+# Template file for 'gdm-ui-based-lightdm-greeter'
+pkgname=gdm-ui-based-lightdm-greeter
+version=1.1
+revision=1
+depends="lightdm liblightdm-gobject lightdm-gtk-greeter python3 python3-gobject python3-cairo gtk+3
+ gdk-pixbuf pango pam polkit sudo fontconfig ca-certificates util-linux xsetroot picom"
+short_desc="GDM-style LightDM greeter that stays light on resources"
+maintainer="Muhammad Muminul Hasan <mumindk09@gmail.com>"
+license="MIT, OFL-1.1"
+homepage="https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter"
+distfiles="https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter/archive/refs/tags/v${version}.tar.gz"
+checksum=REPLACE_WITH_SHA256
+wrksrc="GDM-UI-based-LightDM-Greeter-${version}"
+
+do_install() {
+	sh ./install.sh "${DESTDIR}"
+}

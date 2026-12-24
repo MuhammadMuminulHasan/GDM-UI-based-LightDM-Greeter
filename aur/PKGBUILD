@@ -1,0 +1,17 @@
+# Maintainer: Muhammad Muminul Hasan <mumindk09@gmail.com>
+pkgname=gdm-ui-based-lightdm-greeter
+pkgver=1.1
+pkgrel=1
+pkgdesc="GDM-style LightDM greeter that stays light on resources"
+arch=('any')
+url="https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter"
+license=('MIT' 'OFL-1.1')
+depends=('lightdm' 'lightdm-gtk-greeter' 'python' 'python-gobject' 'python-cairo' 'gtk3' 'gdk-pixbuf2' 'pango' 'polkit' 'sudo' 'fontconfig' 'util-linux' 'xorg-xsetroot' 'picom')
+optdepends=('fprintd: fingerprint login' 'pam-u2f: security key login' 'xorg-server-xephyr: real test window' 'alsa-utils: sound switch' 'onboard: on-screen keyboard' 'orca: screen reader' 'v4l-utils: infrared camera detection' 'python-opencv: face login' 'python-numpy: face login')
+install=$pkgname.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    sh "$srcdir/GDM-UI-based-LightDM-Greeter-$pkgver/install.sh" "$pkgdir"
+}

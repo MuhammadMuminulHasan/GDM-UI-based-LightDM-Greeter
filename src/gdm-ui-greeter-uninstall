@@ -65,7 +65,7 @@ WAS_ACTIVE=0
 # 1. LightDM's default greeter again (before anything disappears)
 rm -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf
 
-# 2. the package itself (deb or rpm; a source install has none)
+# 2. the package itself (whatever installed it; a tar.gz install has none)
 if command -v dpkg >/dev/null 2>&1 && dpkg -s "$PKG" >/dev/null 2>&1; then
   if [ -n "$DEPS" ]; then
     # safety net: if apt would remove anything else, remove only the greeter
@@ -78,6 +78,16 @@ if command -v dpkg >/dev/null 2>&1 && dpkg -s "$PKG" >/dev/null 2>&1; then
   fi
   DEBIAN_FRONTEND=noninteractive apt-get purge -y "$PKG" $DEPS \
     || dpkg --purge "$PKG" || echo "Could not remove the package."
+elif command -v pacman >/dev/null 2>&1 && pacman -Qq "$PKG" >/dev/null 2>&1; then
+  pacman -Rn --noconfirm "$PKG" || echo "Could not remove the package."
+elif command -v apk >/dev/null 2>&1 && apk info -e "$PKG" >/dev/null 2>&1; then
+  apk del "$PKG" || echo "Could not remove the package."
+elif command -v xbps-query >/dev/null 2>&1 && xbps-query "$PKG" >/dev/null 2>&1; then
+  xbps-remove -y "$PKG" || echo "Could not remove the package."
+elif command -v emerge >/dev/null 2>&1 && ls -d /var/db/pkg/*/"$PKG"-[0-9]* >/dev/null 2>&1; then
+  emerge --unmerge "$PKG" || echo "Could not remove the package."
+elif command -v removepkg >/dev/null 2>&1 && ls /var/lib/pkgtools/packages/"$PKG"-* >/dev/null 2>&1; then
+  removepkg "$PKG" || echo "Could not remove the package."
 elif command -v rpm >/dev/null 2>&1 && rpm -q "$PKG" >/dev/null 2>&1; then
   if command -v dnf >/dev/null 2>&1; then
     # dnf also removes the dependencies it installed for us; keep LightDM
@@ -92,20 +102,28 @@ elif command -v rpm >/dev/null 2>&1 && rpm -q "$PKG" >/dev/null 2>&1; then
 fi
 
 # 3. leftovers (a package manager's plain "remove" keeps some of them)
-rm -f /etc/lightdm/gdm-ui-greeter.conf \
+# take the PIN line out of LightDM's login rules first
+[ -x /usr/lib/gdm-ui-greeter/gdm-ui-greeter-pin ] && /usr/lib/gdm-ui-greeter/gdm-ui-greeter-pin disable || true
+#  Developer mode flag
+rm -f /etc/lightdm/gdm-ui-greeter-root-pin
+[ -x /usr/lib/gdm-ui-greeter/gdm-ui-greeter-fp ] && /usr/lib/gdm-ui-greeter/gdm-ui-greeter-fp disable-all || true
+[ -x /usr/lib/gdm-ui-greeter/gdm-ui-greeter-face ] && /usr/lib/gdm-ui-greeter/gdm-ui-greeter-face disable-all || true
+[ -x /usr/lib/gdm-ui-greeter/gdm-ui-greeter-key ] && /usr/lib/gdm-ui-greeter/gdm-ui-greeter-key disable-all || true
+rm -f /etc/lightdm/gdm-ui-greeter.conf /etc/lightdm/gdm-ui-greeter-style.json \
       /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf \
       /etc/sudoers.d/gdm-ui-greeter
 rm -rf /var/lib/gdm-ui-greeter /usr/share/gdm-ui-greeter \
        /usr/lib/gdm-ui-greeter /usr/share/fonts/gdm-ui-greeter \
        /usr/share/doc/gdm-ui-based-lightdm-greeter
+rm -rf /usr/share/licenses/gdm-ui-based-lightdm-greeter
+rm -f /usr/bin/gdm-ui-greeter-uninstall
 rm -f /usr/bin/gdm-ui-greeter /usr/bin/gdm-ui-greeter-settings \
       /usr/bin/gdm-ui-greeter-activate /usr/bin/gdm-ui-greeter-restore \
       /usr/bin/gdm-ui-greeter-test /usr/share/xgreeters/gdm-ui-greeter.desktop \
       /usr/share/applications/gdm-ui-greeter-settings.desktop \
       /etc/xdg/autostart/gdm-ui-greeter-cursor.desktop \
       /etc/xdg/autostart/gdm-ui-greeter-firstrun.desktop \
-      /usr/share/polkit-1/actions/org.gdmuigreeter.userstore.policy \
-      /usr/share/polkit-1/actions/org.gdmuigreeter.uninstall.policy
+      /usr/share/polkit-1/actions/org.gdmuigreeter.*.policy
 # the greeter's own cache (the login screen's user) and each person's
 # first-run mark; only folders named gdm-ui-greeter
 LH=$(getent passwd lightdm 2>/dev/null | cut -d: -f6)

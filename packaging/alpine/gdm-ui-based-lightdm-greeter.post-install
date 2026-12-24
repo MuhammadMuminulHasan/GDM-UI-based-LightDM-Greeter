@@ -1,0 +1,3 @@
+#!/bin/sh
+/usr/lib/gdm-ui-greeter/gdm-ui-greeter-setup
+exit 0

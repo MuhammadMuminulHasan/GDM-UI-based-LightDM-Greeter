@@ -1,3 +1,6 @@
 *.deb
 *.rpm
 __pycache__/
+*.pkg.tar.zst
+*.txz
+*.tar.gz

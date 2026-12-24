@@ -1,0 +1,21 @@
+post_install() {
+    /usr/lib/gdm-ui-greeter/gdm-ui-greeter-setup
+}
+
+post_upgrade() {
+    /usr/lib/gdm-ui-greeter/gdm-ui-greeter-setup upgrade
+}
+
+pre_remove() {
+    /usr/lib/gdm-ui-greeter/gdm-ui-greeter-pin disable || true
+    for h in fp face key; do
+        /usr/lib/gdm-ui-greeter/gdm-ui-greeter-$h disable-all || true
+    done
+    rm -f /etc/lightdm/lightdm.conf.d/60-gdm-ui-greeter.conf
+}
+
+post_remove() {
+    rm -f /etc/sudoers.d/gdm-ui-greeter
+    command -v fc-cache >/dev/null && fc-cache -f >/dev/null 2>&1
+    true
+}

@@ -17,16 +17,21 @@ import gdmuicommon as common  # noqa: E402
 CONF = "/etc/lightdm/gdm-ui-greeter.conf"
 BGDIR = "/usr/share/gdm-ui-greeter"
 ALLOWED = {
+    "keyboard_program", "keyboard_command", "reader_program", "reader_command",
     "mode",
+    "panel_responsive", "bg_per_theme", "theme_cycle", "cycle_sun", "day_start", "night_start",
     "gtk_theme",
     "icon_theme",
     "cursor_theme",
     "font",
     "clock_font",
-    "avatar_size",
+    "key_place", "key_anchor", "key_shape", "key_size", "key_scale", "key_opacity",
+    "face_place", "face_anchor", "face_shape", "face_size", "face_scale", "face_opacity",
+    "avatar_size", "pad_anim", "pad_fixed", "anim_spinner_fade", "keypad_place", "keypad_anchor", "keypad_opacity", "keypad_font", "keypad_font_family", "fp_place", "fp_anchor", "fp_shape", "fp_size", "fp_scale", "fp_opacity", "keep_pw_box", "pad_duration", "keypad_size", "keypad_gap", "method_size",
     "avatar_shape",
     "default_avatar",
     "background",
+    "background_light",
     "blur",
     "dim",
     "user_tint",
@@ -45,6 +50,10 @@ ALLOWED = {
     "anim_custom",
     "login_fade_delay",
     "login_fade_time",
+    "login_items_fade",
+    "login_items_fade_ms",
+    "welcome_text_show",
+    "welcome_text",
     "anim_boot_fade",
     "compositor",
     "auto_send",
@@ -99,6 +108,8 @@ ALLOWED = {
     "pal_dim_min_contrast",
     "pal_auto_dim",
     "pal_fade_ms",
+    "pal_surface",
+    "pal_surface_amount",
     "pal_color1",
     "pal_color2",
     "pal_color3",
@@ -108,6 +119,8 @@ ALLOWED = {
     "weather_position",
 }
 ENUMS = {   # key: (allowed values, fallback)
+    "keyboard_program": (("onboard", "matchbox", "xvkbd", "custom"), "onboard"),
+    "reader_program": (("orca", "custom"), "orca"),
     "weather_units": (("c", "f"), "c"),
     "weather_position": (("left", "center", "right"), "right"),
     "lock_animation": (("slide", "slide_down", "slide_left", "slide_right",
@@ -118,6 +131,8 @@ IMG_EXT = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
 MAX_BG = 50 * 1024 * 1024
 FILES = {
     "background": ("background", "background", IMG_EXT, MAX_BG),
+    "background_light": ("background_light", "background_light", IMG_EXT,
+                         MAX_BG),
     "default_avatar": ("avatar", "avatar", IMG_EXT, MAX_BG),
     "anim_custom": ("animation", "animation", (".py",), 64 * 1024),
 }
@@ -195,16 +210,103 @@ def repair_tree():
     os.chmod(BGDIR, 0o755)
 
 
+STYLE = "/etc/lightdm/gdm-ui-greeter-style.json"      #  gu_style
+
+
+def read_as_caller(path, uid, gid, limit):
+    """Reads with the caller's uid, gid AND groups: root never opens a file
+    the caller could not open (a symlink to /etc/shadow gives an error)."""
+    if not uid:
+        sys.exit("The style file must be given by a normal user, not root.")
+    try:
+        groups = os.getgrouplist(pwd.getpwuid(uid).pw_name, gid)
+    except KeyError:
+        groups = [gid]
+    os.setgroups(groups)
+    os.setegid(gid)
+    os.seteuid(uid)
+    try:
+        with open(path, "rb") as f:
+            return f.read(limit + 1)
+    finally:
+        os.seteuid(0)
+        os.setegid(0)
+        os.setgroups([])
+
+
+def apply_style(path):
+    """pkexec gdm-ui-greeter-apply --style FILE  (FILE '-' or an empty
+    list of elements removes the system style file). Only the CLEANED data
+    is written, never the caller's bytes."""
+    for d in ("/usr/lib/gdm-ui-greeter", os.path.dirname(os.path.abspath(__file__))):
+        if d not in sys.path:
+            sys.path.insert(0, d)
+    from gu_style import engine
+    os.umask(0o022)
+    if path == "-":
+        if os.path.lexists(STYLE):
+            os.remove(STYLE)
+        print("Removed", STYLE)
+        return
+    uid = int(os.environ.get("PKEXEC_UID", "0"))
+    gid = pwd.getpwuid(uid).pw_gid if uid else 0
+    try:
+        raw = read_as_caller(path, uid, gid, engine.MAX_FILE)
+    except OSError as e:
+        sys.exit("Cannot read the style file: %s" % e)
+    if len(raw) > engine.MAX_FILE:
+        sys.exit("The style file is too big.")
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (ValueError, RecursionError) as e:
+        sys.exit("The style file is not valid JSON: %s" % e)
+    cleaned, problems = engine.clean(data)
+    for p in problems:
+        print("Skipped:", p, file=sys.stderr)
+    if not cleaned["elements"]:
+        if os.path.lexists(STYLE):
+            os.remove(STYLE)
+        print("Nothing to save: the login screen keeps its normal look.")
+        return
+    d = os.path.dirname(STYLE)
+    os.makedirs(d, exist_ok=True)
+    tmp = STYLE + ".tmp"
+    if os.path.lexists(tmp):
+        os.remove(tmp)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(cleaned, f, indent=1, sort_keys=True)
+    os.chown(tmp, 0, 0)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, STYLE)
+    print("Saved", STYLE)
+
+
 def main():
+    if os.geteuid() == 0 and len(sys.argv) == 3 and sys.argv[1] == "--style":
+        return apply_style(sys.argv[2])
     if os.geteuid() != 0 or len(sys.argv) != 2:
-        sys.exit("Usage: pkexec gdm-ui-greeter-apply SETTINGS_FILE")
+        sys.exit("Usage: pkexec gdm-ui-greeter-apply SETTINGS_FILE\n"
+                 "       pkexec gdm-ui-greeter-apply --style STYLE_FILE|-")
     os.umask(0o022)
     uid = int(os.environ.get("PKEXEC_UID", "0"))
     data = read_as_user(sys.argv[1], uid, 1024 * 1024)
     cp = configparser.ConfigParser(interpolation=None)
     cp.read_string(data.decode("utf-8", "replace"))
     sec = cp["greeter"] if cp.has_section("greeter") else {}
-    clean = {k: v.replace("\n", " ") for k, v in sec.items() if k in ALLOWED}
+    clean = {k: v.replace("\n", " ") for k, v in sec.items()
+             if k in ALLOWED or k in common.ANIM_DEFAULTS
+             or k in common.TEXT_DEFAULTS}
+    for key, default in common.TEXT_DEFAULTS.items():
+        if key not in clean:
+            continue
+        if isinstance(default, int):
+            try:
+                clean[key] = str(max(0, min(96, int(float(clean[key])))))
+            except (ValueError, OverflowError):
+                del clean[key]
+        elif not common.valid_item_color(clean[key].strip()):
+            clean[key] = ""
     for key, (options, fallback) in ENUMS.items():
         if key in clean and clean[key].strip().lower() not in options:
             clean[key] = fallback
@@ -224,6 +326,10 @@ def main():
             del clean["panel_items"]
         else:
             clean["panel_items"] = common.dump_panel(pitems)
+    if "keypad_font_family" in clean:   # a font name only, 80 characters
+        clean["keypad_font_family"] = "".join(
+            ch for ch in clean["keypad_font_family"]
+            if ch.isprintable())[:80].strip()
     if "weather_city" in clean:   # plain place name only, 80 characters
         clean["weather_city"] = "".join(
             ch for ch in clean["weather_city"] if ch.isprintable())[:80].strip()
@@ -258,7 +364,7 @@ def main():
         for d in (sub, BGDIR):               # replace the old copy
             for old in os.listdir(d):
                 f = os.path.join(d, old)
-                if old.startswith(stem) and os.path.isfile(f):
+                if os.path.splitext(old)[0] == stem and os.path.isfile(f):
                     os.remove(f)
         dest = os.path.join(sub, stem + ext)
         with open(dest, "wb") as f:
@@ -271,6 +377,14 @@ def main():
         if key in clean:
             try:
                 clean[key] = str(max(lo, min(hi, int(float(clean[key])))))
+            except ValueError:
+                del clean[key]
+    for key, (lo, hi, digits) in common.ANIM_RANGES.items():
+        if key in clean:        # options of the loading animations
+            try:
+                v = max(lo, min(hi, float(clean[key])))
+                clean[key] = ("%d" % round(v)) if digits == 0 \
+                    else ("%.2f" % v)
             except ValueError:
                 del clean[key]
     if "panel_height" in clean:
@@ -286,7 +400,8 @@ def main():
         clean["anim_style"] = "arc"
 
     repair_tree()
-    for key in ("background", "default_avatar", "anim_custom"):
+    for key in ("background", "background_light", "default_avatar",
+                "anim_custom"):
         why = common.trust_problem(clean[key]) if clean.get(key) else None
         if why:
             print("Warning: the login screen will not use %s: %s"

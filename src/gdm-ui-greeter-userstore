@@ -1,21 +1,30 @@
 #!/usr/bin/env python3
-"""Run through pkexec by gdm-ui-greeter-settings ("My account" page).
+"""Run through pkexec by gdm-ui-greeter-settings ("My Preferences" page).
 
 Saves the CALLING user's login-screen picture and background into root-owned
 storage (/var/lib/gdm-ui-greeter/users/<name>/), because the login screen
 only opens picture files that belong to root. The person types their own
 password for it (polkit action org.gdmuigreeter.userstore).
 
-  gdm-ui-greeter-userstore install STAGE_DIR   copy the staged files
+  gdm-ui-greeter-userstore install STAGE_DIR   copy the staged files; the
+                                               pictures saved before are
+                                               replaced
+  gdm-ui-greeter-userstore install STAGE_DIR --add
+                                               slideshow only: keep the
+                                               pictures saved before and add
+                                               the staged ones to them
   gdm-ui-greeter-userstore remove-bg           remove the background
   gdm-ui-greeter-userstore remove-avatar       remove the login picture
 
 STAGE_DIR is a folder of the caller's holding: still.(jpg|png),
-slide-NNN.(jpg|png), avatar.(jpg|png) and background.conf. Everything in it
+slide-NNN.(jpg|png), the same with "light-" in front (light theme),
+avatar.(jpg|png) and background.conf. With "slot = dark|light" in that file
+only that theme's pictures are changed; without it the file describes both. Everything in it
 is read with the CALLER's rights (never as root), checked (type, size,
 names) and copied; nothing from the caller is ever executed or trusted.
 """
 import configparser
+import hashlib
 import os
 import pwd
 import re
@@ -25,7 +34,8 @@ import sys
 STORE = "/var/lib/gdm-ui-greeter/users"
 MAX_BYTES = 25 * 1024 * 1024
 MAX_SLIDES = 40
-NAME_RE = re.compile(r"^(still|slide-[0-9]{3}|avatar)\.(jpg|png)$")
+NAME_RE = re.compile(
+    r"^((light-)?(still|slide-[0-9]{3})|avatar)\.(jpg|png)$")
 FITS = ("fill", "stretch", "scale", "center")
 MAGIC = {"jpg": b"\xff\xd8\xff", "png": b"\x89PNG\r\n\x1a\n"}
 
@@ -119,12 +129,33 @@ def put(d, name, data):
     os.replace(tmp, os.path.join(d, name))
 
 
+def bg_files(d, pre):
+    return listing(d, pre + "still.") + listing(d, pre + "slide-")
+
+
 def remove_bg(d):
-    for f in listing(d, "still.") + listing(d, "slide-"):
+    for f in bg_files(d, "") + bg_files(d, "light-"):
         os.remove(os.path.join(d, f))
     p = os.path.join(d, "background.conf")
     if os.path.exists(p):
         os.remove(p)
+
+
+def read_conf(d):
+    cp = configparser.ConfigParser(interpolation=None)
+    cp.read(os.path.join(d, "background.conf"))
+    get = lambda k, v: cp.get("background", k, fallback=v).strip()
+    return {"per_theme": get("per_theme", "false"),
+            "mode": get("mode", "default"),
+            "light_mode": get("light_mode", "default"),
+            "fit": get("fit", "fill"), "interval": get("interval", "30")}
+
+
+def write_conf(d, conf):
+    text = "[background]\n" + "".join(
+        "%s = %s\n" % (k, conf[k])
+        for k in ("per_theme", "mode", "light_mode", "fit", "interval"))
+    put(d, "background.conf", text.encode())
 
 
 def remove_avatar(d):
@@ -132,12 +163,13 @@ def remove_avatar(d):
         os.remove(os.path.join(d, f))
 
 
-def install(uid, gid, name, stage):
+def install(uid, gid, name, stage, add=False):
     who = AsCaller(uid, gid)
     with who:
         names = sorted(os.listdir(stage))
     pics = [n for n in names if NAME_RE.match(n)]
-    if sum(1 for n in pics if n.startswith("slide-")) > MAX_SLIDES:
+    if any(sum(1 for n in pics if n.startswith(p)) > MAX_SLIDES
+           for p in ("slide-", "light-slide-")):
         die("Too many slideshow pictures.")
     staged = {}
     for n in pics:
@@ -152,46 +184,111 @@ def install(uid, gid, name, stage):
         cp = configparser.ConfigParser(interpolation=None)
         try:
             cp.read_string(raw.decode("utf-8", "replace"))
-            mode = cp.get("background", "mode", fallback="default").strip()
-            fit = cp.get("background", "fit", fallback="fill").strip()
-            iv = int(float(cp.get("background", "interval", fallback="30")))
+            get = lambda k, v: cp.get("background", k, fallback=v).strip()
+            mode, light = get("mode", "default"), get("light_mode", "default")
+            fit, slot = get("fit", "fill"), get("slot", "")
+            per = "true" if get("per_theme", "false") == "true" else "false"
+            iv = int(float(get("interval", "30")))
         except (configparser.Error, ValueError):
             die("background.conf is not valid.")
-        if mode not in ("default", "still", "slideshow"):
-            mode = "default"
-        conf = (mode, fit if fit in FITS else "fill", max(3, min(3600, iv)))
+        modes = ("default", "still", "slideshow")
+        conf = {"per_theme": per, "slot": slot,
+                "mode": mode if mode in modes else "default",
+                "light_mode": light if light in modes else "default",
+                "fit": fit if fit in FITS else "fill",
+                "interval": max(3, min(3600, iv))}
     d = user_dir(name)
+    message = "Saved."
     if conf is not None:
-        if conf[0] == "default":
-            remove_bg(d)
-        else:
-            keep = {n for n in staged if not n.startswith("avatar.")}
-            wanted = "still." if conf[0] == "still" else "slide-"
-            if not any(n.startswith(wanted) for n in keep):
-                die("The pictures for this background are missing.")
-            for f in listing(d, "still.") + listing(d, "slide-"):
-                if f not in keep:
-                    os.remove(os.path.join(d, f))
-            for n in sorted(keep):
-                put(d, n, staged[n])
-            text = ("[background]\nmode = %s\nfit = %s\ninterval = %d\n"
-                    % conf)
-            put(d, "background.conf", text.encode())
+        message = save_bg(d, staged, conf, add)
     av = [n for n in staged if n.startswith("avatar.")]
     if av:
         for f in listing(d, "avatar."):
             if f not in av:
                 os.remove(os.path.join(d, f))
         put(d, av[0], staged[av[0]])
+    return message
+
+
+def add_slides(d, staged, pre):
+    """Adds the staged slideshow pictures after the ones saved before. A
+    picture saved earlier as 'one picture' becomes the first slide. A
+    picture that is already there is not added twice."""
+    old = []
+    for f in sorted(listing(d, pre + "slide-")) or sorted(
+            listing(d, pre + "still.")):
+        with open(os.path.join(d, f), "rb") as fh:
+            old.append((f, fh.read()))
+    seen = {hashlib.sha256(data).hexdigest() for _f, data in old}
+    new, same = [], 0
+    for n in sorted(k for k in staged if k.startswith(pre + "slide-")):
+        h = hashlib.sha256(staged[n]).hexdigest()
+        if h in seen:
+            same += 1
+            continue
+        seen.add(h)
+        new.append((n, staged[n]))
+    if len(old) + len(new) > MAX_SLIDES:
+        die("Too many pictures: %d saved and %d new, but at most %d fit."
+            % (len(old), len(new), MAX_SLIDES))
+    final = {}
+    for i, (f, data) in enumerate(old + new, 1):
+        final[pre + "slide-%03d.%s" % (i, "png" if data.startswith(MAGIC["png"])
+                                 else "jpg")] = data
+    before = dict(old)
+    for f in bg_files(d, pre):
+        if f not in final or before.get(f) != final[f]:
+            os.remove(os.path.join(d, f))
+    for n, data in final.items():
+        if not os.path.exists(os.path.join(d, n)):
+            put(d, n, data)
+    return "Saved. %d picture(s) added, %d already there; %d in the slideshow." \
+        % (len(new), same, len(final))
+
+
+def save_bg(d, staged, conf, add):
+    """One theme (conf["slot"]) or, without a slot (a restore), both."""
+    slot = conf["slot"]
+    new = read_conf(d)
+    new.update(per_theme=conf["per_theme"], fit=conf["fit"],
+               interval=conf["interval"])
+    message = "Saved."
+    for which, key, pre in (("dark", "mode", ""),
+                            ("light", "light_mode", "light-")):
+        if slot and slot != which:
+            continue
+        mode = new[key] = conf[key]
+        if mode == "default":
+            for f in bg_files(d, pre):
+                os.remove(os.path.join(d, f))
+            continue
+        wanted = pre + ("still." if mode == "still" else "slide-")
+        keep = {n for n in staged if n.startswith(wanted)}
+        if add and mode == "slideshow" and keep:
+            message = add_slides(d, staged, pre)
+        elif keep:
+            for f in bg_files(d, pre):
+                if f not in keep:
+                    os.remove(os.path.join(d, f))
+            for n in sorted(keep):
+                put(d, n, staged[n])
+        elif not listing(d, wanted):      # nothing new and nothing saved
+            die("The pictures for this background are missing.")
+    if (new["per_theme"] == "false" and new["mode"] == "default"):
+        remove_bg(d)
+    else:
+        write_conf(d, new)
+    return message
 
 
 def main():
     os.umask(0o022)
     a = sys.argv[1:]
     uid, gid, name = caller()
-    if len(a) == 2 and a[0] == "install":
+    msg = "Saved."
+    if a[:1] == ["install"] and (len(a) == 2 or a[2:] == ["--add"]):
         try:
-            install(uid, gid, name, a[1])
+            msg = install(uid, gid, name, a[1], add=len(a) == 3)
         except (OSError, ValueError) as e:
             die("Could not save: %s" % e)
     elif a == ["remove-bg"]:
@@ -199,8 +296,8 @@ def main():
     elif a == ["remove-avatar"]:
         remove_avatar(user_dir(name))
     else:
-        die("usage: install STAGE_DIR | remove-bg | remove-avatar", 2)
-    print("Saved." if a[0] == "install" else "Removed.")
+        die("usage: install STAGE_DIR [--add] | remove-bg | remove-avatar", 2)
+    print(msg if a[0] == "install" else "Removed.")
 
 
 if __name__ == "__main__":
