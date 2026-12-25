@@ -45,12 +45,34 @@ class Update(unittest.TestCase):
             self.assertEqual(u.method(r, have(), ok), "tar")
 
     def test_download_checks(self):
+        sums = ("%s  a.deb\n" % hashlib.sha256(b"x").hexdigest()).encode()
+
+        def serve(data):
+            return lambda url: io.BytesIO(data if url.endswith(u.SUMS) else b"x")
         with tempfile.TemporaryDirectory() as d:
-            op = lambda url: io.BytesIO(b"x")
-            self.assertTrue(os.path.exists(u.download(asset("a.deb"), d, op)))
-            for bad in (asset("a.deb", b"other"), dict(asset("a.deb"), digest=None),
-                        dict(asset("a.deb"), browser_download_url="https://evil.example/a")):
-                self.assertRaises(u.UpdateError, u.download, bad, d, op)
+            self.assertTrue(os.path.exists(
+                u.download(asset("a.deb"), d, serve(sums))))
+            for one, listed in (
+                    (asset("a.deb"), b"0" * 64 + b"  a.deb"),
+                    (asset("a.deb"), b""),
+                    (dict(asset("a.deb"),
+                          browser_download_url="https://evil.example/a"), sums)):
+                self.assertRaises(u.UpdateError, u.download, one, d,
+                                  serve(listed))
+
+    def test_latest_follows_the_redirect(self):
+        def to(url):
+            page = io.BytesIO()
+            page.geturl = lambda: url
+            return lambda _u: page
+        rel = u.latest(to(u.REPO + "/releases/tag/v9.2"))
+        self.assertEqual(rel["tag_name"], "v9.2")
+        self.assertEqual(u.pick(rel, "slackware")["name"],
+                         u.PKG + "-9.2-noarch-1.txz")
+        self.assertTrue(u.pick(rel, "deb")["browser_download_url"].endswith(
+            "/download/v9.2/" + u.NAME + ".deb"))
+        self.assertRaises(u.NoRelease, u.latest, to(u.REPO + "/releases"))
+        self.assertRaises(u.UpdateError, u.latest, to("https://example.com/"))
 
     def test_unpack(self):
         with tempfile.TemporaryDirectory() as d:

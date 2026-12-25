@@ -1,6 +1,6 @@
 pkgbase = gdm-ui-based-lightdm-greeter
 	pkgdesc = GDM-style LightDM greeter that stays light on resources
-	pkgver = 1.1
+	pkgver = 1.1.1
 	pkgrel = 1
 	url = https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter
 	install = gdm-ui-based-lightdm-greeter.install
@@ -30,7 +30,7 @@ pkgbase = gdm-ui-based-lightdm-greeter
 	optdepends = v4l-utils: infrared camera detection
 	optdepends = python-opencv: face login
 	optdepends = python-numpy: face login
-	source = gdm-ui-based-lightdm-greeter-1.1.tar.gz::https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter/archive/refs/tags/v1.1.tar.gz
+	source = gdm-ui-based-lightdm-greeter-1.1.1.tar.gz::https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter/archive/refs/tags/v1.1.1.tar.gz
 	sha256sums = SKIP
 
 pkgname = gdm-ui-based-lightdm-greeter

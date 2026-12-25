@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds GDM-UI-based-LightDM-Greeter.deb from this folder (needs dpkg-deb).
 # Package version and maintainer (edit here for a new release):
-VERSION="1.1"
+VERSION="1.1.1"
 MAINTAINER="Muhammad Muminul Hasan <mumindk09@gmail.com>"
 
 set -e

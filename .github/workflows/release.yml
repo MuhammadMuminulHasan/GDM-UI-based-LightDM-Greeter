@@ -54,6 +54,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: arch-package
+      - name: Checksums (the in-app update checks these)
+        run: |
+          sha256sum GDM-UI-based-LightDM-Greeter.* \
+              GDM-UI-based-LightDM-Greeter-openSUSE.rpm *.txz > SHA256SUMS
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -64,4 +68,5 @@ jobs:
             GDM-UI-based-LightDM-Greeter-openSUSE.rpm
             GDM-UI-based-LightDM-Greeter.tar.gz
             *.txz
+            SHA256SUMS
           generate_release_notes: true

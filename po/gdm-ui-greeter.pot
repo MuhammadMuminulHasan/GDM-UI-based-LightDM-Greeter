@@ -1,283 +1,283 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8\n"
 
-#: src/gdm-ui-greeter:1946
+#: src/gdm-ui-greeter:1995
 msgid "Enter your user name."
 msgstr ""
 
-#: src/gdm-ui-greeter:3129
+#: src/gdm-ui-greeter:3144
 msgid "Show / hide password"
 msgstr ""
 
-#: src/gdm-ui-greeter:3328
+#: src/gdm-ui-greeter:3343
 msgid "Quick settings"
 msgstr ""
 
-#: src/gdm-ui-greeter:3586
+#: src/gdm-ui-greeter:3623
 msgid "On-screen keyboard"
 msgstr ""
 
-#: src/gdm-ui-greeter:3589
+#: src/gdm-ui-greeter:3626
 msgid "High contrast"
 msgstr ""
 
-#: src/gdm-ui-greeter:3590
+#: src/gdm-ui-greeter:3627
 msgid "Large text"
 msgstr ""
 
-#: src/gdm-ui-greeter:3591
+#: src/gdm-ui-greeter:3628
 msgid "Large cursor"
 msgstr ""
 
-#: src/gdm-ui-greeter:4055
+#: src/gdm-ui-greeter:4092
 msgid "Locked"
 msgstr ""
 
-#: src/gdm-ui-greeter:4063
+#: src/gdm-ui-greeter:4100
 msgid "Enter your PIN"
 msgstr ""
 
-#: src/gdm-ui-greeter:4063
+#: src/gdm-ui-greeter:4100
 msgid "Enter your password"
 msgstr ""
 
-#: src/gdm-ui-greeter:4410
+#: src/gdm-ui-greeter:4447
 msgid "Looking for your face..."
 msgstr ""
 
-#: src/gdm-ui-greeter:4476
+#: src/gdm-ui-greeter:4513
 msgid "Touch your security key."
 msgstr ""
 
-#: src/gdm-ui-greeter:5359
+#: src/gdm-ui-greeter:5397
 msgid "switched off in the settings"
 msgstr ""
 
-#: src/gdm-ui-greeter:5362
+#: src/gdm-ui-greeter:5400
 msgid "the screen is composited already"
 msgstr ""
 
-#: src/gdm-ui-greeter:5368
+#: src/gdm-ui-greeter:5406
 msgid "neither picom nor xcompmgr is installed"
 msgstr ""
 
-#: src/gdm-ui-greeter:5401
+#: src/gdm-ui-greeter:5439
 msgid "%s started; screen composited: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter:2159
+#: src/gdm-ui-greeter:2208
 msgid "GDM-UI-based LightDM Greeter (preview)"
 msgstr ""
 
-#: src/gdm-ui-greeter:2854
+#: src/gdm-ui-greeter:2868
 msgid "Add your lines"
 msgstr ""
 
-#: src/gdm-ui-greeter:2861
+#: src/gdm-ui-greeter:2875
 msgid "Set the place (latitude, longitude)"
 msgstr ""
 
-#: src/gdm-ui-greeter:3188
+#: src/gdm-ui-greeter:3203
 msgid "Welcome"
 msgstr ""
 
-#: src/gdm-ui-greeter:3260
+#: src/gdm-ui-greeter:3275
 msgid "Login methods ▾"
 msgstr ""
 
-#: src/gdm-ui-greeter:3387
+#: src/gdm-ui-greeter:3418
 msgid "Internet"
 msgstr ""
 
-#: src/gdm-ui-greeter:3393
+#: src/gdm-ui-greeter:3424
 msgid "Sound on / off"
 msgstr ""
 
-#: src/gdm-ui-greeter:3401
+#: src/gdm-ui-greeter:3432
 msgid "Accessibility"
 msgstr ""
 
-#: src/gdm-ui-greeter:3407
+#: src/gdm-ui-greeter:3438
 msgid "Power"
 msgstr ""
 
-#: src/gdm-ui-greeter:3435
+#: src/gdm-ui-greeter:3466
 msgid "User name not listed?"
 msgstr ""
 
-#: src/gdm-ui-greeter:3594
+#: src/gdm-ui-greeter:3631
 msgid "Screen reader (experimental)"
 msgstr ""
 
-#: src/gdm-ui-greeter:3898
+#: src/gdm-ui-greeter:3935
 msgid "Internet: cable (LAN)"
 msgstr ""
 
-#: src/gdm-ui-greeter:3899
+#: src/gdm-ui-greeter:3936
 msgid "Network cable not connected"
 msgstr ""
 
-#: src/gdm-ui-greeter:3901
+#: src/gdm-ui-greeter:3938
 msgid "Internet: Wi-Fi"
 msgstr ""
 
-#: src/gdm-ui-greeter:3937
+#: src/gdm-ui-greeter:3974
 msgid "Sound is %s (click to switch)"
 msgstr ""
 
-#: src/gdm-ui-greeter:4058
+#: src/gdm-ui-greeter:4095
 msgid "Touch the sensor."
 msgstr ""
 
-#: src/gdm-ui-greeter:4060
+#: src/gdm-ui-greeter:4097
 msgid "Look at the camera."
 msgstr ""
 
-#: src/gdm-ui-greeter:4084
+#: src/gdm-ui-greeter:4121
 msgid "Caps Lock is on"
 msgstr ""
 
-#: src/gdm-ui-greeter:4374
+#: src/gdm-ui-greeter:4411
 msgid "Not recognised. Try again."
 msgstr ""
 
-#: src/gdm-ui-greeter:4375
+#: src/gdm-ui-greeter:4412
 msgid "The swipe was too short. Try again."
 msgstr ""
 
-#: src/gdm-ui-greeter:4376
+#: src/gdm-ui-greeter:4413
 msgid "Center your finger on the sensor."
 msgstr ""
 
-#: src/gdm-ui-greeter:4377
+#: src/gdm-ui-greeter:4414
 msgid "Lift your finger and try again."
 msgstr ""
 
-#: src/gdm-ui-greeter:4378
+#: src/gdm-ui-greeter:4415
 msgid "Timed out."
 msgstr ""
 
-#: src/gdm-ui-greeter:4380
+#: src/gdm-ui-greeter:4417
 msgid "The fingerprint reader is not available."
 msgstr ""
 
-#: src/gdm-ui-greeter:4913
+#: src/gdm-ui-greeter:4951
 msgid "Security key not found or not accepted. Use your password."
 msgstr ""
 
-#: src/gdm-ui-greeter:4927
+#: src/gdm-ui-greeter:4965
 msgid "Face not recognised. Use your password."
 msgstr ""
 
-#: src/gdm-ui-greeter:5086
+#: src/gdm-ui-greeter:5124
 msgid "Demo: wrong entry (password 'demo', PIN 1234)."
 msgstr ""
 
-#: src/gdm-ui-greeter:2799
+#: src/gdm-ui-greeter:2813
 msgid "Today"
 msgstr ""
 
-#: src/gdm-ui-greeter:3588
+#: src/gdm-ui-greeter:3625
 msgid "%s is not installed"
 msgstr ""
 
-#: src/gdm-ui-greeter:3903
+#: src/gdm-ui-greeter:3940
 msgid "Wi-Fi is %s (click to switch)"
 msgstr ""
 
-#: src/gdm-ui-greeter:4440
+#: src/gdm-ui-greeter:4477
 msgid "Face recognised."
 msgstr ""
 
-#: src/gdm-ui-greeter:4447
+#: src/gdm-ui-greeter:4484
 msgid "Timed out. Use your password."
 msgstr ""
 
-#: src/gdm-ui-greeter:4506
+#: src/gdm-ui-greeter:4543
 msgid "Security key accepted."
 msgstr ""
 
-#: src/gdm-ui-greeter:4837
+#: src/gdm-ui-greeter:4875
 msgid "Other user"
 msgstr ""
 
-#: src/gdm-ui-greeter:4886
+#: src/gdm-ui-greeter:4924
 msgid "Username"
 msgstr ""
 
-#: src/gdm-ui-greeter:4937
+#: src/gdm-ui-greeter:4975
 msgid "Fingerprint not recognised. Enter your password."
 msgstr ""
 
-#: src/gdm-ui-greeter:5060
+#: src/gdm-ui-greeter:5098
 msgid "Password (demo)"
 msgstr ""
 
-#: src/gdm-ui-greeter:5126
+#: src/gdm-ui-greeter:5164
 msgid "Wrong PIN too many times. The PIN is locked: sign in with your password once."
 msgstr ""
 
-#: src/gdm-ui-greeter:5129
+#: src/gdm-ui-greeter:5167
 msgid "Login failed. Please try again."
 msgstr ""
 
-#: src/gdm-ui-greeter:5388
+#: src/gdm-ui-greeter:5426
 msgid "could not start %s: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter:5396
+#: src/gdm-ui-greeter:5434
 msgid "%s stopped at once (exit %s), see %s"
 msgstr ""
 
-#: src/gdm-ui-greeter:2796
+#: src/gdm-ui-greeter:2810
 msgid "Set a date"
 msgstr ""
 
-#: src/gdm-ui-greeter:2799
+#: src/gdm-ui-greeter:2813
 msgid "1 day left"
 msgstr ""
 
-#: src/gdm-ui-greeter:2858
+#: src/gdm-ui-greeter:2872
 msgid "Sunrise %s   Sunset %s"
 msgstr ""
 
-#: src/gdm-ui-greeter:4538
+#: src/gdm-ui-greeter:4575
 msgid "F6: first show Security key, Face or Fingerprint in the preview."
 msgstr ""
 
-#: src/gdm-ui-greeter:5245
+#: src/gdm-ui-greeter:5283
 msgid "Could not start session: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter:2800
+#: src/gdm-ui-greeter:2814
 msgid "%d days left"
 msgstr ""
 
-#: src/gdm-ui-greeter:3694
+#: src/gdm-ui-greeter:3731
 msgid "Could not start %s: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter:4445
+#: src/gdm-ui-greeter:4482
 msgid "No face seen. Use your password."
 msgstr ""
 
-#: src/gdm-ui-greeter:4446
+#: src/gdm-ui-greeter:4483
 msgid "More than one face. Use your password."
 msgstr ""
 
-#: src/gdm-ui-greeter:4510
+#: src/gdm-ui-greeter:4547
 msgid "This key is not registered. Use your password."
 msgstr ""
 
-#: src/gdm-ui-greeter:4511
+#: src/gdm-ui-greeter:4548
 msgid "No security key found. Use your password."
 msgstr ""
 
-#: src/gdm-ui-greeter:4625
+#: src/gdm-ui-greeter:4662
 msgid "Face"
 msgstr ""
 
-#: src/gdm-ui-greeter:4623
+#: src/gdm-ui-greeter:4660
 msgid "Security key"
 msgstr ""
 
@@ -573,11 +573,11 @@ msgstr ""
 msgid "Turning clock hands"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1935
+#: src/gdm-ui-greeter-settings:1937
 msgid "(system default)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3520
+#: src/gdm-ui-greeter-settings:3522
 msgid "By hand: install the Python packages face_recognition (needs dlib), opencv and numpy for the system python3. Some distributions have them only in a community repository (Arch: AUR) or through pip."
 msgstr ""
 
@@ -733,863 +733,871 @@ msgstr ""
 msgid "Row height (px)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:695
+#: src/gdm-ui-greeter-settings:696
+msgid "Row background opacity (higher = more solid)"
+msgstr ""
+
+#: src/gdm-ui-greeter-settings:697
 msgid "Row width (px, 0 = auto)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:698
+#: src/gdm-ui-greeter-settings:700
 msgid "Corner radius (px, high = pill shape)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:699
+#: src/gdm-ui-greeter-settings:701
 msgid "The user list appears only when the computer has two or more users. 'User name not listed?' under it is always there; an account that logs in that way is remembered and listed from then on."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:711
+#: src/gdm-ui-greeter-settings:713
 msgid "General"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:712
+#: src/gdm-ui-greeter-settings:714
 msgid "Font for all login screen text"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:713
+#: src/gdm-ui-greeter-settings:715
 msgid "Every welcome-screen item has its own font, colour and size in the Welcome screen page. Anything left on Default keeps the normal look."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:716
+#: src/gdm-ui-greeter-settings:718
 msgid "Bright text"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:717
+#: src/gdm-ui-greeter-settings:719
 msgid "User name, top panel, the selected user."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:718
+#: src/gdm-ui-greeter-settings:720
 msgid "Font"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:720
+#: src/gdm-ui-greeter-settings:722
 msgid "Size (% of normal)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:721
+#: src/gdm-ui-greeter-settings:723
 msgid "Dim text"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:722
+#: src/gdm-ui-greeter-settings:724
 msgid "The other users, the 'User name not listed?' link, hints."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:727
+#: src/gdm-ui-greeter-settings:729
 msgid "Error messages keep their own colour so that they stay easy to notice."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:729
+#: src/gdm-ui-greeter-settings:731
 msgid "Menus, tooltips and small lines"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:755
+#: src/gdm-ui-greeter-settings:757
 msgid "When the login screen appears"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:757
+#: src/gdm-ui-greeter-settings:759
 msgid "Fade in when everything is loaded"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:758
+#: src/gdm-ui-greeter-settings:760
 msgid "Welcome screen to password box"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:759
+#: src/gdm-ui-greeter-settings:761
 msgid "Welcome screen to login box"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:770
+#: src/gdm-ui-greeter-settings:772
 msgid "Choosing another user"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:771
+#: src/gdm-ui-greeter-settings:773
 msgid "Fade the picture and name"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:773
+#: src/gdm-ui-greeter-settings:775
 msgid "Correct password: clear the screen"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:775
+#: src/gdm-ui-greeter-settings:777
 msgid "Fade out the password box, panel and user list"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:777
+#: src/gdm-ui-greeter-settings:779
 msgid "Duration (ms)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:781
+#: src/gdm-ui-greeter-settings:783
 msgid "While the desktop starts"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:783
+#: src/gdm-ui-greeter-settings:785
 msgid "Show a loading animation"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:785
+#: src/gdm-ui-greeter-settings:787
 msgid "Style"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:798
+#: src/gdm-ui-greeter-settings:800
 msgid "Size of the animation (pixels, 48 = normal)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:801
+#: src/gdm-ui-greeter-settings:803
 msgid "Own animation file (.py)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:803
+#: src/gdm-ui-greeter-settings:805
 msgid "Your own animation is a small Python file with one function, draw(cr, w, h, t): it paints with cairo into a w x h square (cr = the cairo context, t = seconds since it started). Optional: SIZE = 64 (the square) and FG, the text colour, which is set for you. Any pycairo code that draws like this also works in other programs. An example is in /usr/share/doc/gdm-ui-based-lightdm-greeter/examples/. The file is copied to /usr/share/gdm-ui-greeter/animation when you press Apply. WARNING: it RUNS on the login screen, so use only code you trust. If it fails, the spinning arc is used."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:816
+#: src/gdm-ui-greeter-settings:818
 msgid "Welcome text (under the animation)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:819
+#: src/gdm-ui-greeter-settings:821
 msgid "Show a welcome text"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:822
+#: src/gdm-ui-greeter-settings:824
 msgid "Welcome text"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:826
+#: src/gdm-ui-greeter-settings:828
 msgid "Leaving the login screen"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:829
+#: src/gdm-ui-greeter-settings:831
 msgid "Wait before leaving (ms)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:832
+#: src/gdm-ui-greeter-settings:834
 msgid "Fade the screen to black"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:839
+#: src/gdm-ui-greeter-settings:841
 msgid "Fade the loading animation out with it"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:854
+#: src/gdm-ui-greeter-settings:856
 msgid "All animations are light, but on a very old computer choose 'Fade' or 'No animation' for the welcome screen if the slide looks jerky. The login box and the top panel always appear only after the welcome-screen animation has finished."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:862
+#: src/gdm-ui-greeter-settings:864
 msgid "Programs these tools need"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:863
+#: src/gdm-ui-greeter-settings:865
 msgid "The on-screen keyboard and the screen reader are not part of this login screen. Choose which program the accessibility menu starts; it must be installed on the computer."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:877
+#: src/gdm-ui-greeter-settings:879
 msgid "Onboard and Orca are the recommended choices. Other programs may look or behave differently on the login screen: try them there before you rely on them."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:887
+#: src/gdm-ui-greeter-settings:889
 msgid "Menu"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:888
+#: src/gdm-ui-greeter-settings:890
 msgid "The accessibility menu button is an item of the top panel: add or remove it on the Top panel page."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:891
+#: src/gdm-ui-greeter-settings:893
 msgid "Offer the screen reader in the menu (experimental)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:892
+#: src/gdm-ui-greeter-settings:894
 msgid "The chosen screen reader"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:893
+#: src/gdm-ui-greeter-settings:895
 msgid "Starting state"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:895
+#: src/gdm-ui-greeter-settings:897
 msgid "Start with the on-screen keyboard"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:896
+#: src/gdm-ui-greeter-settings:898
 msgid "The chosen on-screen keyboard"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:897
+#: src/gdm-ui-greeter-settings:899
 msgid "Start with high contrast"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:898
+#: src/gdm-ui-greeter-settings:900
 msgid "Start with large text"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:899
+#: src/gdm-ui-greeter-settings:901
 msgid "Large text scale"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:900
+#: src/gdm-ui-greeter-settings:902
 msgid "Start with a large cursor"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:901
+#: src/gdm-ui-greeter-settings:903
 msgid "Large cursor size"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:903
+#: src/gdm-ui-greeter-settings:905
 msgid "These are only the starting states. People can always switch them on from the accessibility menu at login."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:952
+#: src/gdm-ui-greeter-settings:954
 msgid "Discard the changes not yet applied"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:996
+#: src/gdm-ui-greeter-settings:998
 msgid "Show the PIN keypad in the preview (demo PIN 1234)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:998
+#: src/gdm-ui-greeter-settings:1000
 msgid "Show the Fingerprint method in the preview"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1003
+#: src/gdm-ui-greeter-settings:1005
 msgid "Show the Security key method in the preview"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1060
+#: src/gdm-ui-greeter-settings:1062
 msgid "Saves everything you changed from the defaults: settings, element looks, your pictures and animation file. The PIN and fingerprints are not included."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1120
+#: src/gdm-ui-greeter-settings:1122
 msgid "Cancel"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1145
+#: src/gdm-ui-greeter-settings:1147
 msgid "Export to a file..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1210
+#: src/gdm-ui-greeter-settings:1212
 msgid "Imported. Press Apply to save it, or Cancel to go back."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1217
+#: src/gdm-ui-greeter-settings:1219
 msgid "Search settings"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1349
+#: src/gdm-ui-greeter-settings:1351
 msgid "Keep editing"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1350
+#: src/gdm-ui-greeter-settings:1352
 msgid "Close without saving"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1351
+#: src/gdm-ui-greeter-settings:1353
 msgid "Apply and close"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1422
+#: src/gdm-ui-greeter-settings:1424
 msgid "Show or hide the page list"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1472
+#: src/gdm-ui-greeter-settings:1474
 msgid "The changes were discarded."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1919
+#: src/gdm-ui-greeter-settings:1921
 msgid "Your own animation has no options here: its file decides everything (see below)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1968
+#: src/gdm-ui-greeter-settings:1970
 msgid "Automatic colours from the background"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1972
+#: src/gdm-ui-greeter-settings:1974
 msgid "Three colours are made from the picture, again every time the background changes (also in a slideshow): colour 1 is the most readable one, colour 2 is the picture's most characteristic (themed) colour, colour 3 is a lighter tint of colour 2. Dim text is not a palette colour: it is made from colour 1, a little closer to the background, and checked for readability."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1997
+#: src/gdm-ui-greeter-settings:1999
 msgid "Where the palette is used"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2001
+#: src/gdm-ui-greeter-settings:2003
 msgid "Primary text (user name, selected user)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2003
+#: src/gdm-ui-greeter-settings:2005
 msgid "Dim text (other users, hints) - made from colour 1"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2005
+#: src/gdm-ui-greeter-settings:2007
 msgid "Password box: text, hint, icons and focus ring"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2007
+#: src/gdm-ui-greeter-settings:2009
 msgid "Welcome-screen items left on Default colour"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2009
+#: src/gdm-ui-greeter-settings:2011
 msgid "Backgrounds: panel, password box, user list and button highlights get a light tint of the picture's colour"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2012
+#: src/gdm-ui-greeter-settings:2014
 msgid "Background tint: how strong (0 = hardly any)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2017
+#: src/gdm-ui-greeter-settings:2019
 msgid "Top panel opacity (0 = transparent)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2032
+#: src/gdm-ui-greeter-settings:2034
 msgid "Readability and taste"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2034
+#: src/gdm-ui-greeter-settings:2036
 msgid "Wanted contrast of colour 1 (7 = very easy to read)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2037
+#: src/gdm-ui-greeter-settings:2039
 msgid "If a picture is too bright (or too dark) to reach that, darken (lighten) it a little - up to about half"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2040
+#: src/gdm-ui-greeter-settings:2042
 msgid "Colour 1 leans toward the theme colour (0 = pure white / black)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2043
+#: src/gdm-ui-greeter-settings:2045
 msgid "Theme colour: 0 = biggest area, 1 = most vivid"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2044
+#: src/gdm-ui-greeter-settings:2046
 msgid "Dim text: how dim"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2046
+#: src/gdm-ui-greeter-settings:2048
 msgid "Dim text: least contrast allowed"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2048
+#: src/gdm-ui-greeter-settings:2050
 msgid "Colours change smoothly over (ms, 0 = at once)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2051
+#: src/gdm-ui-greeter-settings:2053
 msgid "Fixed colours (leave on Default for automatic)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2055
+#: src/gdm-ui-greeter-settings:2057
 msgid "The colours follow the Theme type (Dark = light text, Light = dark text) and the 'Darken' setting on the Look & feel page. The swatches above show the picture chosen there; a user's own background (Look & feel > Background) gets its own palette at the login screen."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2085
+#: src/gdm-ui-greeter-settings:2087
 msgid "Any theme (one background)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2087
+#: src/gdm-ui-greeter-settings:2089
 msgid "Dark and light separately"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2342
+#: src/gdm-ui-greeter-settings:2344
 msgid "Show the welcome screen before the login box"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2344
+#: src/gdm-ui-greeter-settings:2346
 msgid "Back to the welcome screen after idle (seconds, 0 = never)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2347
+#: src/gdm-ui-greeter-settings:2349
 msgid "<b>Items on the welcome screen</b>"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2393
+#: src/gdm-ui-greeter-settings:2395
 msgid "Every item can be added or removed, the clock too. The pencil of an item has its position: X and Y are the place of its anchor point as a percentage of the screen (0 = left / top, 100 = right / bottom). The anchor point is the point of the item that sits there: the centre (default), a corner or the middle of an edge. An item is kept fully on the screen. Clock, weather and weekday can be used once, text boxes as often as you like. Formats: %H hour, %M minute, %I 12-hour, %p AM/PM, %A day name, %d day, %B month name, %Y year."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2723
+#: src/gdm-ui-greeter-settings:2725
 msgid "Open"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2739
+#: src/gdm-ui-greeter-settings:2741
 msgid "Look"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2741
+#: src/gdm-ui-greeter-settings:2743
 msgid "Opacity (0 = transparent)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2743
+#: src/gdm-ui-greeter-settings:2745
 msgid "Behaviour"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2745
+#: src/gdm-ui-greeter-settings:2747
 msgid "Classic (like the usual LightDM panel)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2747
+#: src/gdm-ui-greeter-settings:2749
 msgid "Responsive (folds like a phone's)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2755
+#: src/gdm-ui-greeter-settings:2757
 msgid "Responsive: when the items do not fit, the clock gets shorter, then internet, sound, accessibility, layout and desktop move behind one button."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2759
+#: src/gdm-ui-greeter-settings:2761
 msgid "Wallpaper colours"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2773
+#: src/gdm-ui-greeter-settings:2775
 msgid "Background tint: how strong"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2779
+#: src/gdm-ui-greeter-settings:2781
 msgid "The same switches as on the Background & colours page (tab Colour palette): a change on one page shows on the other."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2782
+#: src/gdm-ui-greeter-settings:2784
 msgid "Height (px, 0 = automatic)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2784
+#: src/gdm-ui-greeter-settings:2786
 msgid "Text in the panel"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2787
+#: src/gdm-ui-greeter-settings:2789
 msgid "Items in the panel"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2849
+#: src/gdm-ui-greeter-settings:2851
 msgid "Like the panel list of the XFCE panel: the order here is the order in the panel. Each item sits on the Left, in the Centre or on the Right. Items are placed starting from the edge: the first Left item is at the left edge, the first Right item at the right edge. Only one item can take the Centre. Every kind of item can be added once; text boxes as often as you like. Keyboard layout, desktop environment and battery only show when the computer has something to show."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2859
+#: src/gdm-ui-greeter-settings:2861
 msgid "Desktop environments to offer"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2861
+#: src/gdm-ui-greeter-settings:2863
 msgid "Every installed desktop environment is offered by the Desktop environment item. With only one installed its name is shown without a menu. Untick one to hide it from the login screen."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2865
+#: src/gdm-ui-greeter-settings:2867
 msgid "The layout item needs two or more keyboard layouts. Add Bangla with: sudo dpkg-reconfigure keyboard-configuration. Internet shows a cable or Wi-Fi symbol by itself; on Wi-Fi a click switches it on or off ('rfkill'). Sound is a plain on/off switch (ALSA's 'amixer'). An item the computer cannot support stays hidden."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2967
+#: src/gdm-ui-greeter-settings:2969
 msgid "Position"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3066
+#: src/gdm-ui-greeter-settings:3068
 msgid "Offer these desktops"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3158
+#: src/gdm-ui-greeter-settings:3160
 msgid "Activation"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3160
+#: src/gdm-ui-greeter-settings:3162
 msgid "Not active until you press Activate. After Activate or Restore you must REBOOT; logging out or locking the screen is not enough."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3176
+#: src/gdm-ui-greeter-settings:3178
 msgid "Test it"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3192
+#: src/gdm-ui-greeter-settings:3194
 msgid "Preview options"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3204
+#: src/gdm-ui-greeter-settings:3206
 msgid "Live preview: a demo window that follows every change you make here (demo password: demo)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3206
+#: src/gdm-ui-greeter-settings:3208
 msgid "Static preview: stays as it was when it opened; press Reload to show your current settings."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3208
+#: src/gdm-ui-greeter-settings:3210
 msgid "Real test: the login screen in a FULL SCREEN test window (needs xserver-xephyr). You log in with your REAL password and it uses the SAVED settings, so press Apply first. To leave it press Ctrl+Shift (releases the keyboard), then Alt+F4; or run gdm-ui-greeter-test --windowed for a normal window."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3214
+#: src/gdm-ui-greeter-settings:3216
 msgid "Only one preview or test window can be open at a time. Nothing on your system is changed by any of them."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3336
+#: src/gdm-ui-greeter-settings:3338
 msgid "Face unlock"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3378
+#: src/gdm-ui-greeter-settings:3380
 msgid "<b>Face unlock demo</b> (pretence only: no camera is used; open the preview first)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3397
+#: src/gdm-ui-greeter-settings:3399
 msgid "Click or hold: pretend that the camera sees a face"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3604
+#: src/gdm-ui-greeter-settings:3606
 msgid "infra-red camera"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3604
+#: src/gdm-ui-greeter-settings:3606
 msgid "normal camera"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3615
+#: src/gdm-ui-greeter-settings:3617
 msgid "Starting the camera..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3618
+#: src/gdm-ui-greeter-settings:3620
 msgid "Confirm"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3852
+#: src/gdm-ui-greeter-settings:3854
 msgid "Set up a security key"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3852
+#: src/gdm-ui-greeter-settings:3854
 msgid "Look for a key again"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3854
+#: src/gdm-ui-greeter-settings:3856
 msgid "Install support"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3854
+#: src/gdm-ui-greeter-settings:3856
 msgid "Reinstall support"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3854
+#: src/gdm-ui-greeter-settings:3856
 msgid "Turn on for login"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3855
+#: src/gdm-ui-greeter-settings:3857
 msgid "Turn off"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3855
+#: src/gdm-ui-greeter-settings:3857
 msgid "Remove my keys"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3859
+#: src/gdm-ui-greeter-settings:3861
 msgid "<b>Security key demo</b> (pretence only: no key is read; open the preview first)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3877
+#: src/gdm-ui-greeter-settings:3879
 msgid "Click: pretend that the key was touched"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3985
+#: src/gdm-ui-greeter-settings:3987
 msgid "Security key symbol: position and look"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3986
+#: src/gdm-ui-greeter-settings:3988
 msgid "Key symbol position"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3989
+#: src/gdm-ui-greeter-settings:3991
 msgid "Key anchor point"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3990
+#: src/gdm-ui-greeter-settings:3992
 msgid "Key symbol shape"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3992
+#: src/gdm-ui-greeter-settings:3994
 msgid "Key symbol size at an anchor (px)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3993
+#: src/gdm-ui-greeter-settings:3995
 msgid "In the box's place: size (% of the box height)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3994
+#: src/gdm-ui-greeter-settings:3996
 msgid "Key plate opacity (%)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4019
+#: src/gdm-ui-greeter-settings:4021
 msgid "Plug in the key. If the key has its own PIN, type it here, else leave this empty. Then press Start."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4023
+#: src/gdm-ui-greeter-settings:4025
 msgid "PIN of the key (optional)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4092
+#: src/gdm-ui-greeter-settings:4094
 msgid "Face symbol: position and look"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4093
+#: src/gdm-ui-greeter-settings:4095
 msgid "Face symbol position"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4095
+#: src/gdm-ui-greeter-settings:4097
 msgid "Face anchor point"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4096
+#: src/gdm-ui-greeter-settings:4098
 msgid "Face symbol shape"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4098
+#: src/gdm-ui-greeter-settings:4100
 msgid "Face symbol size at an anchor (px)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4100
+#: src/gdm-ui-greeter-settings:4102
 msgid "Face plate opacity (%)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4255
+#: src/gdm-ui-greeter-settings:4257
 msgid "Never hide the password box (the fingerprint or face symbol goes to its anchor point)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4258
+#: src/gdm-ui-greeter-settings:4260
 msgid "<b>Fingerprint demo</b> (no sensor needed; open the preview first)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4278
+#: src/gdm-ui-greeter-settings:4280
 msgid "Click: pretend that a finger touched the sensor"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4289
+#: src/gdm-ui-greeter-settings:4291
 msgid "Fingerprint symbol: position and look"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4290
+#: src/gdm-ui-greeter-settings:4292
 msgid "Fingerprint symbol position"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4292
+#: src/gdm-ui-greeter-settings:4294
 msgid "Fingerprint anchor point"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4293
+#: src/gdm-ui-greeter-settings:4295
 msgid "Fingerprint symbol shape"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4295
+#: src/gdm-ui-greeter-settings:4297
 msgid "Fingerprint symbol size at an anchor (px)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4297
+#: src/gdm-ui-greeter-settings:4299
 msgid "Fingerprint plate opacity (%)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4308
+#: src/gdm-ui-greeter-settings:4310
 msgid "Login methods button"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4309
+#: src/gdm-ui-greeter-settings:4311
 msgid "Login methods button text size"
 msgstr ""
 
 #: src/gdm-ui-greeter-settings:4313
-msgid "Keypad"
-msgstr ""
-
-#: src/gdm-ui-greeter-settings:4314
-msgid "Keypad button size (px)"
-msgstr ""
-
-#: src/gdm-ui-greeter-settings:4315
-msgid "Space between keys (px)"
-msgstr ""
-
-#: src/gdm-ui-greeter-settings:4316
-msgid "Slide and fade when the keypad comes or goes"
+msgid "Button background opacity (higher = more solid)"
 msgstr ""
 
 #: src/gdm-ui-greeter-settings:4317
-msgid "Keypad animation duration (ms)"
+msgid "Keypad"
 msgstr ""
 
 #: src/gdm-ui-greeter-settings:4318
-msgid "Fixed layout: keep the keypad space, so nothing moves"
+msgid "Keypad button size (px)"
 msgstr ""
 
 #: src/gdm-ui-greeter-settings:4319
-msgid "Keypad position"
+msgid "Space between keys (px)"
+msgstr ""
+
+#: src/gdm-ui-greeter-settings:4320
+msgid "Slide and fade when the keypad comes or goes"
 msgstr ""
 
 #: src/gdm-ui-greeter-settings:4321
-msgid "Anchor point"
+msgid "Keypad animation duration (ms)"
 msgstr ""
 
 #: src/gdm-ui-greeter-settings:4322
-msgid "Key background opacity (%)"
+msgid "Fixed layout: keep the keypad space, so nothing moves"
 msgstr ""
 
 #: src/gdm-ui-greeter-settings:4323
-msgid "Key number size (px)"
+msgid "Keypad position"
 msgstr ""
 
 #: src/gdm-ui-greeter-settings:4325
-msgid "Key number font"
+msgid "Anchor point"
+msgstr ""
+
+#: src/gdm-ui-greeter-settings:4326
+msgid "Key background opacity (%)"
 msgstr ""
 
 #: src/gdm-ui-greeter-settings:4327
+msgid "Key number size (px)"
+msgstr ""
+
+#: src/gdm-ui-greeter-settings:4329
+msgid "Key number font"
+msgstr ""
+
+#: src/gdm-ui-greeter-settings:4331
 msgid "Only the font's name, weight and slant are used; the size is the one above. The login screen can only use fonts installed for the whole computer, not fonts that are only in your own folder."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4335
+#: src/gdm-ui-greeter-settings:4339
 msgid "Colours of this window"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4336
+#: src/gdm-ui-greeter-settings:4340
 msgid "This only changes the settings program itself, not the login screen. By default it follows the theme of your desktop (dark theme = dark window). Pick Always dark or Always light only if it does not match your desktop. It takes effect at once, without Apply, and is kept in your own folder."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4343
+#: src/gdm-ui-greeter-settings:4347
 msgid "Window colours"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4353
+#: src/gdm-ui-greeter-settings:4357
 msgid "What this window sees"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4354
+#: src/gdm-ui-greeter-settings:4358
 msgid "If the window does not match your desktop, press Copy and send these lines to whoever is helping you."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4395
+#: src/gdm-ui-greeter-settings:4399
 msgid "PIN for the root account"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4396
+#: src/gdm-ui-greeter-settings:4400
 msgid "Off by default. Leave it off unless you are testing: a PIN is much weaker than a password, and a PIN login skips extra checks such as two-factor sign-in. Changing this needs an administrator. It works at once, without Apply. Switching it off also deletes root's PIN."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4429
+#: src/gdm-ui-greeter-settings:4433
 msgid "To set the PIN, open these settings as root and use the Authentication methods page."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4479
+#: src/gdm-ui-greeter-settings:4483
 msgid "Checking for updates..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4514
+#: src/gdm-ui-greeter-settings:4518
 msgid "Downloading and installing... Do not turn off the computer."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4544
+#: src/gdm-ui-greeter-settings:4548
 msgid "Reopen to get new features."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4545
+#: src/gdm-ui-greeter-settings:4549
 msgid "Later"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4546
+#: src/gdm-ui-greeter-settings:4550
 msgid "Reopen now"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4571
+#: src/gdm-ui-greeter-settings:4575
 msgid "Everything of it is removed: the program, its settings, every person's login picture and background, the Quicksand and Comfortaa fonts that came with it, and the programs that were installed only for it (never LightDM, nor anything you installed yourself). Do the steps in this order."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4588
+#: src/gdm-ui-greeter-settings:4592
 msgid "You are asked to confirm and for the administrator password. Then this window closes and the removal runs by itself."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4603
+#: src/gdm-ui-greeter-settings:4607
 msgid "Copy this line, paste it into a terminal and press Enter. It deactivates the login screen and then uninstalls it (it asks once before removing)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4621
+#: src/gdm-ui-greeter-settings:4625
 msgid "Afterwards RESTART the computer, and do not log out before that: LightDM remembers the old login screen until it starts again."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4651
+#: src/gdm-ui-greeter-settings:4655
 msgid "Uninstall"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4734
+#: src/gdm-ui-greeter-settings:4738
 msgid "Save your work and close your programs first."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4737
+#: src/gdm-ui-greeter-settings:4741
 msgid "Reboot"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4898
+#: src/gdm-ui-greeter-settings:4902
 msgid "Reloaded with your current settings."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4914
+#: src/gdm-ui-greeter-settings:4918
 msgid "Closed."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4945
+#: src/gdm-ui-greeter-settings:4949
 msgid "The real test window could not be started, so the static preview was opened instead. See the message for the reason."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4958
+#: src/gdm-ui-greeter-settings:4962
 msgid "The static preview was opened instead. It shows your settings but does not use a real login."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4998
+#: src/gdm-ui-greeter-settings:5002
 msgid "Full-screen test window opening. Log in with your real password; nothing is changed. To leave it: Ctrl+Shift, then Alt+F4 (or press Close window here). If it cannot start, the static preview opens by itself."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5011
+#: src/gdm-ui-greeter-settings:5015
 msgid "Your own background"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5030
+#: src/gdm-ui-greeter-settings:5034
 msgid "Dark theme"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5032
+#: src/gdm-ui-greeter-settings:5036
 msgid "Light theme"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5038
+#: src/gdm-ui-greeter-settings:5042
 msgid "My background"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5049
+#: src/gdm-ui-greeter-settings:5053
 msgid "Folder"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5085
+#: src/gdm-ui-greeter-settings:5089
 msgid "Preview of the chosen picture"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5094
+#: src/gdm-ui-greeter-settings:5098
 msgid "Change picture every (seconds)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5100
+#: src/gdm-ui-greeter-settings:5104
 msgid "Picture fit"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5111
+#: src/gdm-ui-greeter-settings:5115
 msgid "<b>Saved now</b>"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5133
+#: src/gdm-ui-greeter-settings:5137
 msgid "Add: keep the pictures saved before and add the chosen ones to them (slideshow only)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5154
+#: src/gdm-ui-greeter-settings:5158
 msgid "Images"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5157
+#: src/gdm-ui-greeter-settings:5161
 msgid "Login picture"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5173
+#: src/gdm-ui-greeter-settings:5177
 msgid "Your system account picture (the one in /var/lib/AccountsService, set by your account settings) is used automatically. A picture that only lives in your home folder (like ~/.face) is NOT used: the login screen trusts only root-owned files. Save it here to use it."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5410
+#: src/gdm-ui-greeter-settings:5414
 msgid "Saving... (it asks for your password)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5613
+#: src/gdm-ui-greeter-settings:5617
 msgid "Defaults restored. Press Apply to save them."
 msgstr ""
 
@@ -1609,639 +1617,639 @@ msgstr ""
 msgid "User list: not shown (only one user on this computer)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:868
+#: src/gdm-ui-greeter-settings:870
 msgid "On-screen keyboard program"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:869
+#: src/gdm-ui-greeter-settings:871
 msgid "Screen reader program"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:875
+#: src/gdm-ui-greeter-settings:877
 msgid "Own command (used with 'Own command')"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:932
+#: src/gdm-ui-greeter-settings:934
 msgid "Reset to defaults"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:933
+#: src/gdm-ui-greeter-settings:935
 msgid "Live preview"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:934
+#: src/gdm-ui-greeter-settings:936
 msgid "Reload"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:940
+#: src/gdm-ui-greeter-settings:942
 msgid "Undo"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:941
+#: src/gdm-ui-greeter-settings:943
 msgid "Redo"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:947
+#: src/gdm-ui-greeter-settings:949
 msgid "Apply"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1001
+#: src/gdm-ui-greeter-settings:1003
 msgid "Show the Face method in the preview (F6 plays the demo there)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1053
+#: src/gdm-ui-greeter-settings:1055
 msgid "Undone. Press Apply to save."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1054
+#: src/gdm-ui-greeter-settings:1056
 msgid "Redone. Press Apply to save."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1121
+#: src/gdm-ui-greeter-settings:1123
 msgid "Save"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1164
+#: src/gdm-ui-greeter-settings:1166
 msgid "Import from a file..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1168
+#: src/gdm-ui-greeter-settings:1170
 msgid "Restore a backup..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1206
+#: src/gdm-ui-greeter-settings:1208
 msgid "Also restore your own login picture and background? This is saved at once, not with Apply."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1348
+#: src/gdm-ui-greeter-settings:1350
 msgid "There are changes that are not saved."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1376
+#: src/gdm-ui-greeter-settings:1378
 msgid "A sketch only. Big preview shows the real look."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1382
+#: src/gdm-ui-greeter-settings:1384
 msgid "Big preview"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1454
+#: src/gdm-ui-greeter-settings:1456
 msgid "There are no changes to cancel."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1460
+#: src/gdm-ui-greeter-settings:1462
 msgid "Discard all changes not yet applied?"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1522
+#: src/gdm-ui-greeter-settings:1524
 msgid "<b>%s</b> - needs the program <b>%s</b>"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1531
+#: src/gdm-ui-greeter-settings:1533
 msgid "No package is listed for this system: search your package manager (or AUR) for %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1537
+#: src/gdm-ui-greeter-settings:1539
 msgid "Copy command"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1538
+#: src/gdm-ui-greeter-settings:1540
 msgid "Install now"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1612
+#: src/gdm-ui-greeter-settings:1614
 msgid "<small><i>%s is not installed - see 'Programs these tools need' above.</i></small>"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1822
+#: src/gdm-ui-greeter-settings:1824
 msgid "How this works"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1955
+#: src/gdm-ui-greeter-settings:1957
 msgid "Choose..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1957
+#: src/gdm-ui-greeter-settings:1959
 msgid "Default"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1971
+#: src/gdm-ui-greeter-settings:1973
 msgid "Pick the text colours from the background picture"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1999
+#: src/gdm-ui-greeter-settings:2001
 msgid "Top panel text"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2028
+#: src/gdm-ui-greeter-settings:2030
 msgid "A colour you chose yourself (Font styling, panel or welcome items) always wins over the palette. Welcome items can also choose 'Wallpaper colour 1-3' directly."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2246
+#: src/gdm-ui-greeter-settings:2248
 msgid "From the wallpaper:"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2309
+#: src/gdm-ui-greeter-settings:2311
 msgid "Size is in points; 0 means default."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2364
+#: src/gdm-ui-greeter-settings:2366
 msgid "Add item"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2374
+#: src/gdm-ui-greeter-settings:2376
 msgid "Remove"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2701
+#: src/gdm-ui-greeter-settings:2703
 msgid "Paste the address of an RSS or Atom feed. The computer contacts that site; the last headlines are shown offline."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2711
+#: src/gdm-ui-greeter-settings:2713
 msgid "The lines are copied into the settings; load the file again after you change it. The login screen is visible to anyone."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2720
+#: src/gdm-ui-greeter-settings:2722
 msgid "Load from a text file..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2762
+#: src/gdm-ui-greeter-settings:2764
 msgid "Use colours from the wallpaper (all of the login screen)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2764
+#: src/gdm-ui-greeter-settings:2766
 msgid "Top panel text follows the wallpaper"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2765
+#: src/gdm-ui-greeter-settings:2767
 msgid "Tinted backgrounds (panel, password box, user list)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2796
+#: src/gdm-ui-greeter-settings:2798
 msgid "Press an item in the picture to change it. In a narrow window only symbols are shown."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2807
+#: src/gdm-ui-greeter-settings:2809
 msgid "Item"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2807
+#: src/gdm-ui-greeter-settings:2809
 msgid "Place"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2832
+#: src/gdm-ui-greeter-settings:2834
 msgid "Move up"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2833
+#: src/gdm-ui-greeter-settings:2835
 msgid "Move down"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2991
+#: src/gdm-ui-greeter-settings:2993
 msgid "Format"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3000
+#: src/gdm-ui-greeter-settings:3002
 msgid "Format text"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3026
+#: src/gdm-ui-greeter-settings:3028
 msgid "Text"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3043
+#: src/gdm-ui-greeter-settings:3045
 msgid "Colour"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3047
+#: src/gdm-ui-greeter-settings:3049
 msgid "Size (pt, 0 = default)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3092
+#: src/gdm-ui-greeter-settings:3094
 msgid "Python scripts (*.py)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3101
+#: src/gdm-ui-greeter-settings:3103
 msgid "Clear"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3164
+#: src/gdm-ui-greeter-settings:3166
 msgid "Activate"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3165
+#: src/gdm-ui-greeter-settings:3167
 msgid "Restore LightDM default"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3167
+#: src/gdm-ui-greeter-settings:3169
 msgid "Reboot now..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3180
+#: src/gdm-ui-greeter-settings:3182
 msgid "Static preview"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3182
+#: src/gdm-ui-greeter-settings:3184
 msgid "Back to welcome screen"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3184
+#: src/gdm-ui-greeter-settings:3186
 msgid "Close window"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3185
+#: src/gdm-ui-greeter-settings:3187
 msgid "Real test window"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3195
+#: src/gdm-ui-greeter-settings:3197
 msgid "Show the preview as a locked screen (the password hint says 'Locked')"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3200
+#: src/gdm-ui-greeter-settings:3202
 msgid "How the tests work"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3259
+#: src/gdm-ui-greeter-settings:3261
 msgid "<b>Setting up login methods for: %s</b>"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3300
+#: src/gdm-ui-greeter-settings:3302
 msgid "Set up PIN"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3301
+#: src/gdm-ui-greeter-settings:3303
 msgid "Remove PIN"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3310
+#: src/gdm-ui-greeter-settings:3312
 msgid "PIN for your own account (4 to 12 digits, not your password). After 5 wrong tries, sign in with the password once. A PIN does not unlock the saved-password keyring."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3319
+#: src/gdm-ui-greeter-settings:3321
 msgid "Demo test: show the keypad in the preview (demo PIN 1234)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3351
+#: src/gdm-ui-greeter-settings:3353
 msgid "Set up with the IR camera"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3352
+#: src/gdm-ui-greeter-settings:3354
 msgid "Set up with the normal camera"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3353
+#: src/gdm-ui-greeter-settings:3355
 msgid "Look for cameras again"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3366
+#: src/gdm-ui-greeter-settings:3368
 msgid "Remove my face"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3385
+#: src/gdm-ui-greeter-settings:3387
 msgid "Face is recognised"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3386
+#: src/gdm-ui-greeter-settings:3388
 msgid "Not recognised"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3386
+#: src/gdm-ui-greeter-settings:3388
 msgid "No face seen"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3387
+#: src/gdm-ui-greeter-settings:3389
 msgid "More than one face"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3387
+#: src/gdm-ui-greeter-settings:3389
 msgid "Timed out"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3400
+#: src/gdm-ui-greeter-settings:3402
 msgid "Show the Face method in the preview"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3447
+#: src/gdm-ui-greeter-settings:3449
 msgid "Face unlock signs you in by looking at you. An infra-red (IR) camera is the safe choice: it sees a real face, not a picture. The password always stays available."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3509
+#: src/gdm-ui-greeter-settings:3511
 msgid "Face login is on."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3510
+#: src/gdm-ui-greeter-settings:3512
 msgid "Face login is off."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3511
+#: src/gdm-ui-greeter-settings:3513
 msgid "Your face was removed."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3560
+#: src/gdm-ui-greeter-settings:3562
 msgid "Face login is turned off first."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3577
+#: src/gdm-ui-greeter-settings:3579
 msgid "Set up face unlock"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3746
+#: src/gdm-ui-greeter-settings:3748
 msgid "New PIN"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3746
+#: src/gdm-ui-greeter-settings:3748
 msgid "Repeat PIN"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3760
+#: src/gdm-ui-greeter-settings:3762
 msgid "4 to 12 digits (0-9). Easy ones such as 1234 or 1111 are refused."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3845
+#: src/gdm-ui-greeter-settings:3847
 msgid "Sign in by touching a USB security key (FIDO2 / U2F). The password always stays available."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3847
+#: src/gdm-ui-greeter-settings:3849
 msgid "Warning: anyone who has your key can sign in with a touch. Keep it with you, and remove it here if it is lost. Root cannot use it. A locked keyring may still ask for the password after login."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3865
+#: src/gdm-ui-greeter-settings:3867
 msgid "Key is accepted"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3866
+#: src/gdm-ui-greeter-settings:3868
 msgid "Key is not registered"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3867
+#: src/gdm-ui-greeter-settings:3869
 msgid "No key found"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3935
+#: src/gdm-ui-greeter-settings:3937
 msgid "Security key login is on."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3936
+#: src/gdm-ui-greeter-settings:3938
 msgid "Security key login is off."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3937
+#: src/gdm-ui-greeter-settings:3939
 msgid "Your keys were removed."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3950
+#: src/gdm-ui-greeter-settings:3952
 msgid "Working..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4025
+#: src/gdm-ui-greeter-settings:4027
 msgid "Start"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4059
+#: src/gdm-ui-greeter-settings:4061
 msgid "Starting..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4190
+#: src/gdm-ui-greeter-settings:4192
 msgid "Fingerprint login is turned off first. Enrolled fingers stay in fprintd's own storage."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4201
+#: src/gdm-ui-greeter-settings:4203
 msgid "Reinstalling..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4201
+#: src/gdm-ui-greeter-settings:4203
 msgid "Reinstalled."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4202
+#: src/gdm-ui-greeter-settings:4204
 msgid "Reinstall failed: "
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4208
+#: src/gdm-ui-greeter-settings:4210
 msgid "Touch the sensor with the finger you want to add..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4231
+#: src/gdm-ui-greeter-settings:4233
 msgid "Enroll a finger"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4244
+#: src/gdm-ui-greeter-settings:4246
 msgid "By hand: %s, then fprintd-enroll, then press Turn on."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4263
+#: src/gdm-ui-greeter-settings:4265
 msgid "Fingerprint is recognised"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4264
+#: src/gdm-ui-greeter-settings:4266
 msgid "Swipe too short"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4264
+#: src/gdm-ui-greeter-settings:4266
 msgid "Finger not centred"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4326
+#: src/gdm-ui-greeter-settings:4330
 msgid "(same as the general font)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4345
+#: src/gdm-ui-greeter-settings:4349
 msgid "Follow the desktop theme (recommended)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4346
+#: src/gdm-ui-greeter-settings:4350
 msgid "Always dark"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4346
+#: src/gdm-ui-greeter-settings:4350
 msgid "Always light"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4362
+#: src/gdm-ui-greeter-settings:4366
 msgid "Check again"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4364
+#: src/gdm-ui-greeter-settings:4368
 msgid "Copy"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4435
+#: src/gdm-ui-greeter-settings:4439
 msgid "Software update"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4443
+#: src/gdm-ui-greeter-settings:4447
 msgid "Check for updates"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4445
+#: src/gdm-ui-greeter-settings:4449
 msgid "Update now"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4449
+#: src/gdm-ui-greeter-settings:4453
 msgid "Reopen Settings"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4532
+#: src/gdm-ui-greeter-settings:4536
 msgid "Software updated. Reopen to get new features."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4543
+#: src/gdm-ui-greeter-settings:4547
 msgid "Software updated"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4570
+#: src/gdm-ui-greeter-settings:4574
 msgid "How to uninstall this login screen"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4577
+#: src/gdm-ui-greeter-settings:4581
 msgid "Step 1 - Deactivate"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4582
+#: src/gdm-ui-greeter-settings:4586
 msgid "Deactivate (back to LightDM's default)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4587
+#: src/gdm-ui-greeter-settings:4591
 msgid "Step 2 - Uninstall"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4591
+#: src/gdm-ui-greeter-settings:4595
 msgid "Uninstall..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4602
+#: src/gdm-ui-greeter-settings:4606
 msgid "Or in a terminal"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4616
+#: src/gdm-ui-greeter-settings:4620
 msgid "Copied. Paste it into a terminal."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4643
+#: src/gdm-ui-greeter-settings:4647
 msgid "Uninstall GDM-UI-based LightDM Greeter?"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4645
+#: src/gdm-ui-greeter-settings:4649
 msgid "Everything of it is removed: the program, its settings, the login pictures and backgrounds, and the Quicksand and Comfortaa fonts. LightDM goes back to its default greeter.\n\nThis window closes and the removal runs by itself. Afterwards RESTART the computer, and do not log out before that."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4679
+#: src/gdm-ui-greeter-settings:4683
 msgid "A light, GDM-style login screen for LightDM, with its own settings program."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4702
+#: src/gdm-ui-greeter-settings:4706
 msgid "<b>Status: ACTIVE</b> - LightDM shows this login screen the next time it starts."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4706
+#: src/gdm-ui-greeter-settings:4710
 msgid "<b>Status: NOT active</b> - LightDM is using its own default greeter."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4733
+#: src/gdm-ui-greeter-settings:4737
 msgid "Reboot the computer now?"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4863
+#: src/gdm-ui-greeter-settings:4867
 msgid "A preview or test window is already open. Close it first."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4867
+#: src/gdm-ui-greeter-settings:4871
 msgid "gdm-ui-greeter is not installed."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4882
+#: src/gdm-ui-greeter-settings:4886
 msgid "Live preview: it follows your changes (demo password: demo)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4884
+#: src/gdm-ui-greeter-settings:4888
 msgid "Static preview: press Reload to show your current settings (demo password: demo)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4956
+#: src/gdm-ui-greeter-settings:4960
 msgid "The real test window could not be started"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4960
+#: src/gdm-ui-greeter-settings:4964
 msgid "Details: why it could not start"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5015
+#: src/gdm-ui-greeter-settings:5019
 msgid "These choices are only for %s and are saved when you press Save. The login screen only opens picture files that belong to root, so saving asks for YOUR OWN password (not an administrator's) and the files are kept in a protected place. The login screen shows the background of the user who is selected, starting with the last person who logged in."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5040
+#: src/gdm-ui-greeter-settings:5044
 msgid "Use the system background"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5041
+#: src/gdm-ui-greeter-settings:5045
 msgid "One picture"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5042
+#: src/gdm-ui-greeter-settings:5046
 msgid "Slideshow (pictures from a folder)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5077
+#: src/gdm-ui-greeter-settings:5081
 msgid "Select all"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5079
+#: src/gdm-ui-greeter-settings:5083
 msgid "Select none"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5102
+#: src/gdm-ui-greeter-settings:5106
 msgid "Fill (cover the screen, crop the edges)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5103
+#: src/gdm-ui-greeter-settings:5107
 msgid "Stretch (exactly the screen size)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5104
+#: src/gdm-ui-greeter-settings:5108
 msgid "Scale (whole picture, keep proportions)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5105
+#: src/gdm-ui-greeter-settings:5109
 msgid "Center (original size)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5142
+#: src/gdm-ui-greeter-settings:5146
 msgid "Save my background"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5166
+#: src/gdm-ui-greeter-settings:5170
 msgid "Save my login picture"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5168
+#: src/gdm-ui-greeter-settings:5172
 msgid "Remove it"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5336
+#: src/gdm-ui-greeter-settings:5340
 msgid "Saved: one picture."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5396
+#: src/gdm-ui-greeter-settings:5400
 msgid "Currently: one picture saved."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5418
+#: src/gdm-ui-greeter-settings:5422
 msgid "Cancelled: the password was not given."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5497
+#: src/gdm-ui-greeter-settings:5501
 msgid "Choose a picture first."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5511
+#: src/gdm-ui-greeter-settings:5515
 msgid "Login picture removed (the picture from your system account is used again, if there is one)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5587
+#: src/gdm-ui-greeter-settings:5591
 msgid "Could not read your desktop settings (xfconf-query not available)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5608
+#: src/gdm-ui-greeter-settings:5612
 msgid "Copied from your desktop. "
 msgstr ""
 
@@ -2257,643 +2265,643 @@ msgstr ""
 msgid "Rounded square"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:760
+#: src/gdm-ui-greeter-settings:762
 msgid "Slide up from the bottom"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:761
+#: src/gdm-ui-greeter-settings:763
 msgid "Slide down from the top"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:762
+#: src/gdm-ui-greeter-settings:764
 msgid "Slide in from the right"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:763
+#: src/gdm-ui-greeter-settings:765
 msgid "Slide in from the left"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:764
+#: src/gdm-ui-greeter-settings:766
 msgid "Login box covers the screen from the bottom"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:765
+#: src/gdm-ui-greeter-settings:767
 msgid "Login box covers the screen from the top"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:766
+#: src/gdm-ui-greeter-settings:768
 msgid "Login box covers the screen from the right"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:767
+#: src/gdm-ui-greeter-settings:769
 msgid "Login box covers the screen from the left"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:768
+#: src/gdm-ui-greeter-settings:770
 msgid "Fade"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:768
+#: src/gdm-ui-greeter-settings:770
 msgid "Slow fade"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:769
+#: src/gdm-ui-greeter-settings:771
 msgid "No animation"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:787
+#: src/gdm-ui-greeter-settings:789
 msgid "Comet ring (default)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:796
+#: src/gdm-ui-greeter-settings:798
 msgid "My own animation (file below)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1066
+#: src/gdm-ui-greeter-settings:1068
 msgid "Back up now"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1153
+#: src/gdm-ui-greeter-settings:1155
 msgid "Exported to %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1159
+#: src/gdm-ui-greeter-settings:1161
 msgid "Backup saved: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1180
+#: src/gdm-ui-greeter-settings:1182
 msgid "This file contains an animation program that the login screen will run. Import it only if you trust where it came from."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1337
+#: src/gdm-ui-greeter-settings:1339
 msgid "● %d not saved"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1374
+#: src/gdm-ui-greeter-settings:1376
 msgid "Preview"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1428
+#: src/gdm-ui-greeter-settings:1430
 msgid "Show or hide the preview"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1563
+#: src/gdm-ui-greeter-settings:1565
 msgid "Copied. Add it to configuration.nix."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1565
+#: src/gdm-ui-greeter-settings:1567
 msgid "Copied. Paste it into a terminal and press Enter."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1574
+#: src/gdm-ui-greeter-settings:1576
 msgid "pkexec is missing. Use the copied command in a terminal instead."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1578
+#: src/gdm-ui-greeter-settings:1580
 msgid "Installing %s... (it asks for the administrator password; this can take a minute)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1912
+#: src/gdm-ui-greeter-settings:1914
 msgid "Options of this animation (%s). Size is above."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2023
+#: src/gdm-ui-greeter-settings:2025
 msgid "The tint follows the theme: a dark theme gets a deep tinted dark, a light theme a faintly tinted white; a grey picture stays plain black / white. Text is always checked against the tinted background. A person's own tint colour (My account) wins over it."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2269
+#: src/gdm-ui-greeter-settings:2271
 msgid "(general font)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2328
+#: src/gdm-ui-greeter-settings:2330
 msgid ": colour"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2607
+#: src/gdm-ui-greeter-settings:2609
 msgid "Edit look: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2704
+#: src/gdm-ui-greeter-settings:2706
 msgid "The city name is sent to open-meteo.com; offline, the weather stays hidden."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3018
+#: src/gdm-ui-greeter-settings:3020
 msgid "%H hour, %M minute, %I 12-hour, %p AM/PM, %A / %a day name, %d day, %B / %b month, %Y year"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3055
+#: src/gdm-ui-greeter-settings:3057
 msgid "Size and colour of this item's text (if it has any) are under 'Text in the panel' above."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3274
+#: src/gdm-ui-greeter-settings:3276
 msgid "PIN saved."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3274
+#: src/gdm-ui-greeter-settings:3276
 msgid "PIN: not set up"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3275
+#: src/gdm-ui-greeter-settings:3277
 msgid "Change PIN"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3288
+#: src/gdm-ui-greeter-settings:3290
 msgid "Cancelled."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3296
+#: src/gdm-ui-greeter-settings:3298
 msgid "PIN removed."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3409
+#: src/gdm-ui-greeter-settings:3411
 msgid "Open the preview first, then press the symbol again."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3452
+#: src/gdm-ui-greeter-settings:3454
 msgid "No infra-red camera found."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3454
+#: src/gdm-ui-greeter-settings:3456
 msgid "No normal camera found."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3467
+#: src/gdm-ui-greeter-settings:3469
 msgid "Face support: %s."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3469
+#: src/gdm-ui-greeter-settings:3471
 msgid "Face saved."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3469
+#: src/gdm-ui-greeter-settings:3471
 msgid "No face saved yet."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3470
+#: src/gdm-ui-greeter-settings:3472
 msgid "On the login screen: %s."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3472
+#: src/gdm-ui-greeter-settings:3474
 msgid "Uninstall support"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3555
+#: src/gdm-ui-greeter-settings:3557
 msgid "Installing..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3555
+#: src/gdm-ui-greeter-settings:3557
 msgid "Installed."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3555
+#: src/gdm-ui-greeter-settings:3557
 msgid "Install failed: "
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3559
+#: src/gdm-ui-greeter-settings:3561
 msgid "Uninstall the face support?"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3566
+#: src/gdm-ui-greeter-settings:3568
 msgid "Uninstalling..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3566
+#: src/gdm-ui-greeter-settings:3568
 msgid "Uninstalled."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3566
+#: src/gdm-ui-greeter-settings:3568
 msgid "Uninstall failed: "
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3605
+#: src/gdm-ui-greeter-settings:3607
 msgid "Look straight at the %s, alone in the picture, in good light. Five pictures are taken."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3779
+#: src/gdm-ui-greeter-settings:3781
 msgid "The two PINs do not match."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3782
+#: src/gdm-ui-greeter-settings:3784
 msgid "The PIN needs 4 to 12 digits."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3904
+#: src/gdm-ui-greeter-settings:3906
 msgid "Security key support: %s."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3906
+#: src/gdm-ui-greeter-settings:3908
 msgid "Keys plugged in: %d."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3907
+#: src/gdm-ui-greeter-settings:3909
 msgid "Keys saved: %d."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3911
+#: src/gdm-ui-greeter-settings:3913
 msgid "Add another key"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3941
+#: src/gdm-ui-greeter-settings:3943
 msgid "Key saved. Press Turn on for login to use it."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3978
+#: src/gdm-ui-greeter-settings:3980
 msgid "Uninstall the security key support? Security key login is turned off first."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3987
+#: src/gdm-ui-greeter-settings:3989
 msgid "At an anchor point"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3988
+#: src/gdm-ui-greeter-settings:3990
 msgid "In the place of the password box"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3991
+#: src/gdm-ui-greeter-settings:3993
 msgid "Round"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3991
+#: src/gdm-ui-greeter-settings:3993
 msgid "Rounded box"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4130
+#: src/gdm-ui-greeter-settings:4132
 msgid "Support (fprintd): %s.  Enrolled finger: %s.  On the login screen: %s."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4149
+#: src/gdm-ui-greeter-settings:4151
 msgid "Done."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4189
+#: src/gdm-ui-greeter-settings:4191
 msgid "Uninstall the fingerprint support?"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4206
+#: src/gdm-ui-greeter-settings:4208
 msgid "Install the fingerprint support first."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4247
+#: src/gdm-ui-greeter-settings:4249
 msgid "Note: libpam-fprintd may also add the fingerprint to every login; to stop that run sudo pam-auth-update."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4268
+#: src/gdm-ui-greeter-settings:4270
 msgid "Pretend that"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4284
+#: src/gdm-ui-greeter-settings:4286
 msgid "Open the preview first, then click the fingerprint again."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4320
+#: src/gdm-ui-greeter-settings:4324
 msgid "Under the password box"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4410
+#: src/gdm-ui-greeter-settings:4414
 msgid "Root PIN: "
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4411
+#: src/gdm-ui-greeter-settings:4415
 msgid "Disable root PIN"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4411
+#: src/gdm-ui-greeter-settings:4415
 msgid "Enable root PIN"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4437
+#: src/gdm-ui-greeter-settings:4441
 msgid "Installed version: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4509
+#: src/gdm-ui-greeter-settings:4513
 msgid "pkexec is missing. Install it: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4657
+#: src/gdm-ui-greeter-settings:4661
 msgid "%s is not installed."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4681
+#: src/gdm-ui-greeter-settings:4685
 msgid "Version %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4687
+#: src/gdm-ui-greeter-settings:4691
 msgid "GitHub repository"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4688
+#: src/gdm-ui-greeter-settings:4692
 msgid "Changelog"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4697
+#: src/gdm-ui-greeter-settings:4701
 msgid "Status: <b>ACTIVE</b> - press the button."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4698
+#: src/gdm-ui-greeter-settings:4702
 msgid "Status: <b>not active</b> - nothing to do, go to step 2."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4747
+#: src/gdm-ui-greeter-settings:4751
 msgid "Could not reboot from here. Run: sudo reboot"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4802
+#: src/gdm-ui-greeter-settings:4806
 msgid "No preview or test window is open."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4852
+#: src/gdm-ui-greeter-settings:4856
 msgid "The window was closed."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4909
+#: src/gdm-ui-greeter-settings:4913
 msgid "The welcome screen is switched off in the Welcome screen page, so there is nothing to go back to."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5027
+#: src/gdm-ui-greeter-settings:5031
 msgid "Now editing:"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5343
+#: src/gdm-ui-greeter-settings:5347
 msgid "Nothing saved: the system background is used."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5408
+#: src/gdm-ui-greeter-settings:5412
 msgid "The helper is not installed (%s)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5421
+#: src/gdm-ui-greeter-settings:5425
 msgid "Could not save: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5435
+#: src/gdm-ui-greeter-settings:5439
 msgid "Choose a picture first (click it in the list)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5437
+#: src/gdm-ui-greeter-settings:5441
 msgid "Choose at least one picture first."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5503
+#: src/gdm-ui-greeter-settings:5507
 msgid "Login picture saved."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:884
+#: src/gdm-ui-greeter-settings:886
 msgid "Screen reader"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1151
+#: src/gdm-ui-greeter-settings:1153
 msgid "Could not export: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1161
+#: src/gdm-ui-greeter-settings:1163
 msgid "Could not back up: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1178
+#: src/gdm-ui-greeter-settings:1180
 msgid "This is not a usable export file: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1191
+#: src/gdm-ui-greeter-settings:1193
 msgid "Could not import: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1641
+#: src/gdm-ui-greeter-settings:1643
 msgid "<span foreground='%s'>%s is installed.</span>"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1644
+#: src/gdm-ui-greeter-settings:1646
 msgid "<span foreground='%s'>%s is NOT installed.</span> The matching switch below is greyed out until it is."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1680
+#: src/gdm-ui-greeter-settings:1682
 msgid "Size is set under Login screen > Elements."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1699
+#: src/gdm-ui-greeter-settings:1701
 msgid "Elements"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2202
+#: src/gdm-ui-greeter-settings:2204
 msgid "Wallpaper %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2204
+#: src/gdm-ui-greeter-settings:2206
 msgid "(default)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2239
+#: src/gdm-ui-greeter-settings:2241
 msgid "Follows the background: always readable (now %s)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2319
+#: src/gdm-ui-greeter-settings:2321
 msgid ": size (pt, 0 = default)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2496
+#: src/gdm-ui-greeter-settings:2498
 msgid "Date"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2497
+#: src/gdm-ui-greeter-settings:2499
 msgid "Icons"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2622
+#: src/gdm-ui-greeter-settings:2624
 msgid "Size (px)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:2731
+#: src/gdm-ui-greeter-settings:2733
 msgid "Only the first 4000 characters were taken."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3075
+#: src/gdm-ui-greeter-settings:3077
 msgid "(none found)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3467
+#: src/gdm-ui-greeter-settings:3469
 msgid "installed"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3470
+#: src/gdm-ui-greeter-settings:3472
 msgid "on"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3470
+#: src/gdm-ui-greeter-settings:3472
 msgid "off"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3486
+#: src/gdm-ui-greeter-settings:3488
 msgid "Install the face support first (button below)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3490
+#: src/gdm-ui-greeter-settings:3492
 msgid "No such camera found."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3496
+#: src/gdm-ui-greeter-settings:3498
 msgid "Face saved. Press Turn on for login to use it."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3529
+#: src/gdm-ui-greeter-settings:3531
 msgid "No package for face support is known for this system. "
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4410
+#: src/gdm-ui-greeter-settings:4414
 msgid "ENABLED"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4670
+#: src/gdm-ui-greeter-settings:4674
 msgid "Could not start the uninstall: "
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4801
+#: src/gdm-ui-greeter-settings:4805
 msgid "Open now: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5291
+#: src/gdm-ui-greeter-settings:5295
 msgid "Click the picture you want."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5339
+#: src/gdm-ui-greeter-settings:5343
 msgid "Saved: a slideshow of %d pictures."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5398
+#: src/gdm-ui-greeter-settings:5402
 msgid "Currently: slideshow of %d pictures. Pick the folder again to change it."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5445
+#: src/gdm-ui-greeter-settings:5449
 msgid "Preparing the picture..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5485
+#: src/gdm-ui-greeter-settings:5489
 msgid "Saved. It appears on the login screen the next time it is shown%s.%s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5658
+#: src/gdm-ui-greeter-settings:5662
 msgid "Could not save: "
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:873
+#: src/gdm-ui-greeter-settings:875
 msgid "Own command"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1154
+#: src/gdm-ui-greeter-settings:1156
 msgid "Left out (cannot be read): %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1245
+#: src/gdm-ui-greeter-settings:1247
 msgid "Nothing found"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1298
+#: src/gdm-ui-greeter-settings:1300
 msgid "pencil"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1570
+#: src/gdm-ui-greeter-settings:1572
 msgid "There is no one-click install on this system. By hand:"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3440
+#: src/gdm-ui-greeter-settings:3442
 msgid "Cameras found:"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3468
+#: src/gdm-ui-greeter-settings:3470
 msgid "NOT installed (missing: %s)"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3948
+#: src/gdm-ui-greeter-settings:3950
 msgid "By hand:"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3962
+#: src/gdm-ui-greeter-settings:3964
 msgid "Failed: "
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4039
+#: src/gdm-ui-greeter-settings:4041
 msgid "Touch the key now."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4131
+#: src/gdm-ui-greeter-settings:4133
 msgid "NOT installed"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4132
+#: src/gdm-ui-greeter-settings:4134
 msgid "yes"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4132
+#: src/gdm-ui-greeter-settings:4134
 msgid "no"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4155
+#: src/gdm-ui-greeter-settings:4157
 msgid "There is no one-click step on this system. By hand:"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4495
+#: src/gdm-ui-greeter-settings:4499
 msgid "Could not check for updates."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4498
+#: src/gdm-ui-greeter-settings:4502
 msgid "New version available: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4502
+#: src/gdm-ui-greeter-settings:4506
 msgid "No update available. You have the newest version (%s)."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4529
+#: src/gdm-ui-greeter-settings:4533
 msgid "Update failed: "
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5292
+#: src/gdm-ui-greeter-settings:5296
 msgid "Chosen: %s"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5472
+#: src/gdm-ui-greeter-settings:5476
 msgid "None of those pictures could be read."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1592
+#: src/gdm-ui-greeter-settings:1594
 msgid "%s is installed now."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1594
+#: src/gdm-ui-greeter-settings:1596
 msgid "Cancelled: administrator permission was not granted."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3446
+#: src/gdm-ui-greeter-settings:3448
 msgid "No camera found."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3457
+#: src/gdm-ui-greeter-settings:3459
 msgid "Warning:"
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3458
+#: src/gdm-ui-greeter-settings:3460
 msgid "a normal camera can be fooled by a photo or a video of you. Use it only for convenience on a computer you control, never as the only protection."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3643
+#: src/gdm-ui-greeter-settings:3645
 msgid "Picture %s taken."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:3645
+#: src/gdm-ui-greeter-settings:3647
 msgid "No single clear face seen, trying again..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:4042
+#: src/gdm-ui-greeter-settings:4044
 msgid "Done. Press Confirm to save, or Cancel."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5463
+#: src/gdm-ui-greeter-settings:5467
 msgid "Preparing %d of %d..."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:1598
+#: src/gdm-ui-greeter-settings:1600
 msgid "Could not install %s. %s\nTry the command in a terminal."
 msgstr ""
 
-#: src/gdm-ui-greeter-settings:5453
+#: src/gdm-ui-greeter-settings:5457
 msgid "The slideshow is full already (%d pictures). Choose 'Replace' to start over."
 msgstr ""
 

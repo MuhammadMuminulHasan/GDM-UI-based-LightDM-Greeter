@@ -4,7 +4,7 @@
 
 stdenvNoCC.mkDerivation {
   pname = "gdm-ui-based-lightdm-greeter";
-  version = "1.1";
+  version = "1.1.1";
   src = ../..;
 
   nativeBuildInputs = [ wrapGAppsHook3 gobject-introspection gettext ];

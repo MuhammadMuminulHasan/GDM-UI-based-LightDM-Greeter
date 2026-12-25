@@ -17,7 +17,7 @@ On Debian, `sudo apt install dpkg-dev rpm xz-utils` is enough for all five.
 
 ## Built on the distribution itself
 
-These download the source of tag `v1.1` from GitHub, so push the tag first
+These download the source of tag `v1.1.1` from GitHub, so push the tag first
 (the NixOS one uses this folder and does not).
 
 **Arch** (on Arch, as an ordinary user, needs `base-devel`):
@@ -35,7 +35,7 @@ These download the source of tag `v1.1` from GitHub, so push the tag first
 **Void** (in a clone of void-packages, after `./xbps-src binary-bootstrap`):
 
     cp -r <this folder>/packaging/void/gdm-ui-based-lightdm-greeter srcpkgs/
-    # put the sha256 of the v1.1 tarball in the template (xgensum -i)
+    # put the sha256 of the v1.1.1 tarball in the template (xgensum -i)
     ./xbps-src pkg gdm-ui-based-lightdm-greeter
 
 **Gentoo** (in a local overlay, made once with
@@ -60,7 +60,7 @@ then `sudo nixos-rebuild switch`.
 
 ## All at once on GitHub
 
-Push a tag `v1.1`: the workflow builds the deb, both rpm files, tar.gz, txz
+Push a tag `v1.1.1`: the workflow builds the deb, both rpm files, tar.gz, txz
 and the Arch package and puts them in the release.
 
 The Arch, Alpine, Void, Gentoo and NixOS recipes are experimental.

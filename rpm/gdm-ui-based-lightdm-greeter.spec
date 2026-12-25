@@ -5,7 +5,7 @@
 %global _python_bytecompile_extra 0
 
 Name:           gdm-ui-based-lightdm-greeter
-Version:        %{?ver}%{!?ver:1.1}
+Version:        %{?ver}%{!?ver:1.1.1}
 Release:        1%{?dist}
 Summary:        GDM-style LightDM greeter that stays light on resources
 License:        MIT AND OFL-1.1
@@ -110,6 +110,9 @@ fi
 exit 0
 
 %changelog
+* Fri Dec 25 2026 Muhammad Muminul Hasan <mumindk09@gmail.com> - 1.1.1-1
+- Version 1.1.1
+
 * Wed Dec 23 2026 Muhammad Muminul Hasan <mumindk09@gmail.com> - 1.1-1
 - Version 1.1
 

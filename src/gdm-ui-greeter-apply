@@ -64,6 +64,8 @@ ALLOWED = {
     "date_font_size",
     "idle_return_seconds",
     "panel_opacity",
+    "user_row_opacity",
+    "method_opacity",
     "panel_height",
     "show_hostname",
     "show_clock",

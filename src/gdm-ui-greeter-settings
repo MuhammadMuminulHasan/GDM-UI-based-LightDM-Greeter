@@ -77,7 +77,7 @@ DEFAULTS = {
     "welcome_items": "", "idle_return_seconds": 30,
     "bright_font": "", "bright_color": "", "bright_size": 100,
     "dim_font": "", "dim_color": "", "dim_size": 100,
-    "panel_opacity": 0.40, "panel_height": 0, "panel_items": "", "hidden_sessions": "",
+    "panel_opacity": 0.40, "user_row_opacity": 0.40, "method_opacity": 0.40, "panel_height": 0, "panel_items": "", "hidden_sessions": "",
     "show_switch_user": True,
     "user_row_height": 50, "user_row_width": 0, "user_row_radius": 60,
     "show_screen_reader": True,
@@ -692,6 +692,8 @@ class Settings(Gtk.Window):
             cb.get_child().set_line_wrap(True)
         self.spin(g, None, "user_row_height", _("Row height (px)"),
                   32, 140, 2, 0)
+        self.scale(g, None, "user_row_opacity",
+                   _("Row background opacity (higher = more solid)"))
         self.spin(g, None, "user_row_width", _("Row width (px, 0 = auto)"),
                   0, 800, 10, 0)
         self.spin(g, None, "user_row_radius",
@@ -4307,6 +4309,8 @@ class Settings(Gtk.Window):
         g = self.pw_grid
         self.section(g, _("Login methods button"))
         self.spin(g, None, "method_size", _("Login methods button text size"), 7, 18, 1, 0)
+        self.scale(g, None, "method_opacity",
+                   _("Button background opacity (higher = more solid)"))
         self.text_style(g, "method")
         g = self.pin_grid
         g._n = 20                  # below the hand-numbered rows of that tab

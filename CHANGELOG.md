@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 - 2026-12-25
+- The "Login methods" menu no longer has black corners.
+- A mouse click no longer leaves the keyboard focus marker on a panel button, or a highlighted menu item.
+- Welcome screen: the vertical clock and other items no longer overlap or jump while the greeter starts.
+- New settings: background opacity of the user list rows and of the Login methods button (default 0.40, like the panel and password box).
+- Update check no longer uses GitHub's rate-limited API; releases now carry a SHA256SUMS file.
+
 ## 1.1 - 2026-12-23
 - Settings: the tabs of a page wrap onto a second line instead of hiding behind arrows. Maintenance checks for updates when opened and shows the update button only when there is one.
 - Accessibility: choose the on-screen keyboard (Onboard, Matchbox, xvkbd or your own command) and the screen reader (Orca or your own command).

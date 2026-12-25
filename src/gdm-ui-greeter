@@ -137,6 +137,7 @@ DEFAULTS = {
     "date_font_size": 22,
     "idle_return_seconds": 30,         # 0 = never go back to the clock
     "panel_opacity": 0.40,
+    "user_row_opacity": 0.40, "method_opacity": 0.40,
     "panel_height": 0,                 # px, 0 = automatic
     "show_hostname": True,
     "show_clock": True,
@@ -323,13 +324,16 @@ popover.gu-quick { background-color: rgb(%(S)s); }
 .gu-msg { color: %(FG)s; text-shadow: 0 1px 3px rgba(%(SH)s,0.6); }
 .gu-error { color: %(ERR)s; font-weight: bold; }
 .gu-user-row { color: %(FG)s; background-image: none;
-               background-color: rgba(%(S)s,0.35); border: none;
+               background-color: rgba(%(S)s,%(uo).2f); border: none;
                box-shadow: none; text-shadow: none; border-radius: %(urr)dpx;
                min-height: %(urh)dpx; min-width: %(urw)dpx;
-               padding: 0 20px 0 8px; opacity: 0.6; }
+               padding: 0 20px 0 8px; }
+.gu-user-row > box { opacity: 0.6; }
 .gu-user-row label { color: %(FG)s; font-size: 12pt; }
 .gu-user-row:hover, .gu-user-row.gu-active {
-               background-color: rgba(%(S)s,0.55); opacity: 1.0; }
+               background-color: rgba(%(S)s,%(ua).2f); }
+.gu-user-row:hover > box, .gu-user-row.gu-active > box,
+.gu-user-row:focus > box { opacity: 1.0; }
 .gu-other { color: %(FG)s; background: none; background-image: none;
             border: none; box-shadow: none; text-shadow: none;
             padding: 2px 14px; opacity: 0.5; }
@@ -379,6 +383,7 @@ HC_CSS = """
 .gu-go, .gu-user-row { background-color: #000000; color: #ffffff;
                        border: 2px solid #ffff00; opacity: 1.0; }
 .gu-other, .gu-other label { color: #ffffff; opacity: 1.0; }
+.gu-user-row > box { opacity: 1.0; }
 .gu-panel button:focus, .gu-eye:focus, .gu-go:focus, .gu-user-row:focus,
 .gu-other:focus { box-shadow: inset 0 0 0 3px #ffff00; }
 """
@@ -535,10 +540,11 @@ def palette_css(c, items, pitems, p, light_text, accent=None):
                        % (rs, c.get("panel_opacity")))
             out.append(".gu-entry { background-color: rgba(%s,%.2f); }"
                        % (rs, c.get("entry_opacity")))
-            out.append(".gu-user-row { background-color: rgba(%s,0.35); }"
-                       % rs)
+            out.append(".gu-user-row { background-color: rgba(%s,%.2f); }"
+                       % (rs, c.get("user_row_opacity")))
             out.append(".gu-user-row:hover, .gu-user-row.gu-active "
-                       "{ background-color: rgba(%s,0.55); }" % rs)
+                       "{ background-color: rgba(%s,%.2f); }"
+                       % (rs, min(1.0, c.get("user_row_opacity") + 0.2)))
             out.append(".gu-panel button:hover "
                        "{ background-color: rgba(%s,0.26); }" % rh)
             out.append(".gu-go:hover, .gu-go:focus "
@@ -621,6 +627,8 @@ def make_css(c, tint, items=(), pitems=()):
          "FOC": rgb(accent or fg),
          "ERR": "#ff8a80" if light_fg else "#b00020",
          "op": c.get("panel_opacity"),
+         "uo": c.get("user_row_opacity"),
+         "ua": min(1.0, c.get("user_row_opacity") + 0.2),
          "phcss": ("min-height: %dpx;" % max(0, min(120, c.get("panel_height")))
                    if c.get("panel_height") > 0 else ""), "ew": c.get("entry_width"),
          "eh": c.get("entry_height"), "er": c.get("entry_radius"),
@@ -1518,7 +1526,6 @@ class Canvas(Gtk.Fixed):
         super().__init__()
         self.entries = []
         self._last = {}
-        self.connect("size-allocate", self.relayout)
 
     def put_item(self, widget, x, y, anchor="center"):
         """anchor: the name of the point of the widget that sits at (x, y),
@@ -1528,8 +1535,14 @@ class Canvas(Gtk.Fixed):
         self.entries.append((widget, x, y, ax, ay))
 
     def relayout(self, *a):
-        w, h = self.get_allocated_width(), self.get_allocated_height()
-        moved = False
+        self.queue_resize()
+
+    def do_size_allocate(self, allocation):
+        """Items are placed here, inside GTK's own layout pass, with the size
+        they have now.  Moving them afterwards showed one or more frames with
+        things on top of each other while the greeter was starting."""
+        self.set_allocation(allocation)
+        w, h = allocation.width, allocation.height
         for widget, x, y, ax, ay in self.entries:
             if not widget.get_visible():
                 continue
@@ -1540,16 +1553,47 @@ class Canvas(Gtk.Fixed):
             py = int(h * y / 100.0 - nh * ay)
             px = min(max(px, 0), max(0, w - nat.width))   # stay on screen
             py = min(max(py, 0), max(0, h - nh))
-            if self._last.get(widget) != (px, py):
-                self._last[widget] = (px, py)
-                self.move(widget, px, py)
-                moved = True
-        if moved:        # a widget that appears late must be placed at once
-            GLib.idle_add(self._again)
+            self._last[widget] = (px, py)
+            r = Gdk.Rectangle()
+            r.x, r.y = allocation.x + px, allocation.y + py
+            r.width, r.height = nat.width, nh
+            widget.size_allocate(r)
 
-    def _again(self):
-        self.queue_resize()
-        return False
+
+class VClock(Gtk.Fixed):
+    """Hours over minutes, centred, line_gap px apart; measured and placed in
+    the same layout pass."""
+
+    def __init__(self, hh, mm, line_gap):
+        super().__init__()
+        self.hh, self.mm, self.line_gap = hh, mm, line_gap
+        self.put(hh, 0, 0)
+        self.put(mm, 0, 0)
+
+    def _measure(self):
+        a = self.hh.get_preferred_size()[1]
+        b = self.mm.get_preferred_size()[1]
+        return a, b, max(-a.height + 1, self.line_gap)
+
+    def do_get_preferred_width(self):
+        a, b, _gap = self._measure()
+        w = max(a.width, b.width)
+        return w, w
+
+    def do_get_preferred_height(self):
+        a, b, gap = self._measure()
+        h = max(1, a.height + b.height + gap)
+        return h, h
+
+    def do_size_allocate(self, allocation):
+        self.set_allocation(allocation)
+        a, b, gap = self._measure()
+        for child, size, top in ((self.hh, a, 0), (self.mm, b, a.height + gap)):
+            r = Gdk.Rectangle()
+            r.x = allocation.x + (allocation.width - size.width) // 2
+            r.y = allocation.y + top
+            r.width, r.height = size.width, size.height
+            child.size_allocate(r)
 
 
 ANIM_DIR = "/usr/share/gdm-ui-greeter/animation"
@@ -1891,6 +1935,11 @@ class Greeter(Gtk.Window):
                         | Gdk.EventMask.POINTER_MOTION_MASK)
         self.connect("key-press-event", self.on_key)
         self.connect("button-press-event", self.on_activity)
+        # capture phase: seen before the pressed button swallows the event
+        self.press_watch = Gtk.GestureMultiPress.new(self)
+        self.press_watch.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        self.press_watch.set_button(0)
+        self.press_watch.connect("pressed", self.on_pointer_press)
         self.connect("motion-notify-event", self.on_activity)
         self.keymap = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
         self.keymap.connect("state-changed", lambda *a: self.update_caps())
@@ -2349,10 +2398,13 @@ class Greeter(Gtk.Window):
                 "border-radius:100px;background:rgba(%d,%d,%d,%.2f);color:%s;border:none;"
                 "box-shadow:none;font-size:%dpx}.gu-key:hover{background:rgba(%s)}"
                 ".gu-key.gu-method{min-width:0;min-height:0;padding:4px 12px;font-size:%dpt}"
+                ".gu-key.gu-method{background:rgba(%d,%d,%d,%.2f)}"
+                ".gu-key.gu-method:hover{background:rgba(%s)}"
                 ".gu-key.gu-num{%s}"
                 ".gu-key:focus{box-shadow:inset 0 0 0 2px %s}"
                 % (size, size, r, g_, b, c.get("keypad_opacity") / 100.0, fgs,
                    c.get("keypad_font"), hover, c.get("method_size"),
+                   r, g_, b, c.get("method_opacity"), hover,
                    css_font(c.get("keypad_font_family")), fgs))
         if text == getattr(self, "_pad_text", None):
             return
@@ -2626,46 +2678,9 @@ class Greeter(Gtk.Window):
         """Vertical clock: hours over minutes (nothing above or below).
         (The date and the status icons are the separate status bar.)"""
         n = "gu-wi%d-" % i
-        box = Gtk.Fixed()
         hh = self._label(["gu-vclock", n + "a"])
         mm = self._label(["gu-vclock", n + "m"])
-        box.put(hh, 0, 0)
-        box.put(mm, 0, 0)
-        last = {}
-
-        def lay():
-            """Hours over minutes, centred; gap = it["line_gap"] px."""
-            a, b = hh.get_preferred_size()[1], mm.get_preferred_size()[1]
-            w = max(a.width, b.width)
-            gap = max(-a.height + 1, it["line_gap"])
-            state = (w, a.width, b.width, a.height, b.height)
-            if last.get("s") == state:
-                return
-            last["s"] = state
-            box.set_size_request(w, max(1, a.height + b.height + gap))
-            box.move(hh, (w - a.width) // 2, 0)
-            box.move(mm, (w - b.width) // 2, a.height + gap)
-
-        # The first measuring can happen before the window is shown and the
-        # big font is applied (the labels are then much smaller than they
-        # will be), so hours and minutes would sit on top of each other
-        # until the next tick. Measure again whenever a label gets its real
-        # size, when the style changes and when the clock is shown.
-        pending = []
-
-        def lay_soon(*a):
-            if not pending:
-                pending.append(1)
-
-                def run():
-                    del pending[:]
-                    lay()
-                    return False
-                GLib.idle_add(run)
-        for wd in (hh, mm):
-            wd.connect("size-allocate", lay_soon)
-            wd.connect("style-updated", lay_soon)
-        box.connect("map", lay_soon)
+        box = VClock(hh, mm, it["line_gap"])
         self.canvas.put_item(box, it["x"], it["y"], it.get("anchor"))
         self.style.bind_welcome(it["id"], "vclock", "a", hh, box)
         self.style.bind_welcome(it["id"], "vclock", "b", mm, box)
@@ -2673,7 +2688,6 @@ class Greeter(Gtk.Window):
         def upd(hh=hh, mm=mm, it=it):
             hh.set_text(safe_time(it["hour_format"], "%H"))
             mm.set_text(safe_time(it["minute_format"], "%M"))
-            lay()
         self.timed.append(upd)
 
     def build_statusbar(self, i, it):
@@ -3089,6 +3103,7 @@ class Greeter(Gtk.Window):
         self.quick = self.fitter = None
         if c.get("panel_responsive"):
             self.build_quick(box_of, parts, texts)
+        self.no_click_focus(panel)
 
         # centre block
         centre = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
@@ -3360,6 +3375,22 @@ class Greeter(Gtk.Window):
         if width > 1:
             self.fitter.fit(width)
 
+    def no_click_focus(self, widget):
+        """Buttons take the focus from the keyboard only."""
+        if isinstance(widget, Gtk.Button):
+            widget.set_focus_on_click(False)
+        if isinstance(widget, Gtk.Container):
+            for child in widget.get_children():
+                self.no_click_focus(child)
+
+    def on_pointer_press(self, *_a):
+        """Any mouse press or tap, also one that a button keeps to itself:
+        the marker of the keyboard goes away."""
+        self._kbd = False
+        self.set_focus_visible(False)
+        if isinstance(self.get_focus(), Gtk.Button):
+            self.set_focus(None)
+
     def make_panel_part(self, i, it, a11y_menu):
         """The widget for one panel item, or None when this computer has
         nothing to show for it (one keyboard layout, no battery...)."""
@@ -3442,7 +3473,10 @@ class Greeter(Gtk.Window):
         self.rows[None] = b
         return b
 
-    def popup(self, widget, menu, direction="down"):
+    @staticmethod
+    def see_through_corners(menu):
+        """A menu window needs an alpha channel, or what is outside its
+        rounded corners is painted black.  Every menu goes through here."""
         screen = Gdk.Screen.get_default()
         top = menu.get_toplevel()
         if (screen is not None and screen.is_composited() and top is not None
@@ -3450,6 +3484,9 @@ class Greeter(Gtk.Window):
             rgba = screen.get_rgba_visual()      # see-through corners
             if rgba is not None:
                 top.set_visual(rgba)
+
+    def popup(self, widget, menu, direction="down"):
+        self.see_through_corners(menu)
         menu.show_all()
         menu.popup_at_widget(widget, Gdk.Gravity.SOUTH_EAST,
                              Gdk.Gravity.NORTH_EAST, None)
@@ -4628,6 +4665,7 @@ class Greeter(Gtk.Window):
             item = Gtk.MenuItem(label=("\u2713 " if key == self.mode else "    ") + label)
             item.connect("activate", self.on_method, key)
             menu.append(item)
+        self.see_through_corners(menu)
         menu.show_all()
         menu.attach_to_widget(btn, None)
         menu.popup_at_widget(btn, Gdk.Gravity.NORTH_EAST, Gdk.Gravity.SOUTH_EAST, None)

@@ -2,7 +2,6 @@
 No GTK.  The download and install run as root through
 gdm-ui-greeter-update, which takes no file or address from the caller."""
 import hashlib
-import json
 import os
 import re
 import shutil
@@ -12,11 +11,12 @@ import tempfile
 import urllib.error
 import urllib.request
 
-VERSION = "1.1"               # the same as in build-deb.sh
+VERSION = "1.1.1"             # the same as in build-deb.sh
 PKG = "gdm-ui-based-lightdm-greeter"
 REPO = "https://github.com/MuhammadMuminulHasan/GDM-UI-based-LightDM-Greeter"
 CHANGELOG = REPO + "/blob/HEAD/CHANGELOG.md"
-API = REPO.replace("github.com/", "api.github.com/repos/") + "/releases/latest"
+LATEST = REPO + "/releases/latest"   # redirects to the newest tag
+SUMS = "SHA256SUMS"                  # attached to every release
 HELPER = "/usr/lib/gdm-ui-greeter/gdm-ui-greeter-update"
 NAME = "GDM-UI-based-LightDM-Greeter"
 
@@ -113,13 +113,42 @@ def _open(url):
 
 
 def latest(opener=_open):
+    """The newest release, without GitHub's API: that allows only a few
+    requests an hour from one address, which many people can share."""
     try:
-        with opener(API) as r:
-            data = json.load(r)
-        data["tag_name"], data["assets"]
-    except (ValueError, KeyError, TypeError, OSError):
-        raise UpdateError("GitHub sent an unreadable answer.")
-    return data
+        with opener(LATEST) as r:
+            url = r.geturl()
+    except OSError as e:
+        raise UpdateError("Could not reach GitHub: %s" % e)
+    tag = url.partition(REPO + "/releases/tag/")[2]
+    if not tag:
+        if url.rstrip("/") == REPO + "/releases":
+            raise NoRelease("No release is published on GitHub yet.")
+        raise UpdateError("GitHub sent an unexpected answer.")
+    number(tag)                      # refuses anything but a version
+    version = tag.lstrip("v")
+    names = [NAME + ext for ext in (".deb", ".rpm", "-openSUSE.rpm",
+                                    ".pkg.tar.zst", ".tar.gz")]
+    names.append("%s-%s-noarch-1.txz" % (PKG, version))
+    base = "%s/releases/download/%s/" % (REPO, tag)
+    return {"tag_name": tag,
+            "assets": [{"name": n, "browser_download_url": base + n}
+                       for n in names]}
+
+
+def checksum(asset, opener=_open):
+    """The SHA-256 of a release file, from the release's SHA256SUMS."""
+    url = asset["browser_download_url"].rsplit("/", 1)[0] + "/" + SUMS
+    try:
+        with opener(url) as r:
+            lines = r.read(65536).decode("ascii", "replace").splitlines()
+    except OSError as e:
+        raise UpdateError("Download failed: %s" % e)
+    for line in lines:
+        words = line.split()
+        if len(words) == 2 and words[1].lstrip("*") == asset["name"]:
+            return "sha256:" + words[0].lower()
+    raise UpdateError("The release has no checksum, so the file is refused.")
 
 
 def pick(release, how):
@@ -135,11 +164,10 @@ def pick(release, how):
 
 def download(asset, folder, opener=_open):
     """Saves the release file; refuses it without a matching SHA-256."""
-    url, digest = asset.get("browser_download_url", ""), asset.get("digest")
+    url = asset.get("browser_download_url", "")
     if not url.startswith(REPO + "/releases/download/"):
         raise UpdateError("The download address is not this project's.")
-    if not (digest or "").startswith("sha256:"):
-        raise UpdateError("GitHub gave no checksum, so the file is refused.")
+    digest = checksum(asset, opener)
     path = os.path.join(folder, os.path.basename(asset["name"]))
     h = hashlib.sha256()
     try:

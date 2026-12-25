@@ -1,6 +1,6 @@
 # Maintainer: Muhammad Muminul Hasan <mumindk09@gmail.com>
 pkgname=gdm-ui-based-lightdm-greeter
-pkgver=1.1
+pkgver=1.1.1
 pkgrel=1
 pkgdesc="GDM-style LightDM greeter that stays light on resources"
 arch=('any')
